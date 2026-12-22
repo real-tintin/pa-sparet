@@ -3,7 +3,11 @@
   import AnswerFields from './AnswerFields.svelte';
   import FilePicker from './FilePicker.svelte';
 
-  let { question = $bindable(), music }: { question: Question; music: boolean } = $props();
+  let {
+    question = $bindable(),
+    music,
+    first,
+  }: { question: Question; music: boolean; first: boolean } = $props();
 </script>
 
 <label class="field">
@@ -25,35 +29,43 @@
 {#if music}
   <fieldset>
     <legend>Musik</legend>
-    <label class="field">
-      Spotify-länk till låten
-      <input
-        value={question.spotify ? `https://open.spotify.com/track/${question.spotify}` : ''}
-        onchange={(event) => (question.spotify = event.currentTarget.value.trim() || null)}
-        placeholder="https://open.spotify.com/track/…"
-      />
-      <small>Öppnas i Spotify från värdvyn. Du startar och pausar själv.</small>
-    </label>
-    <label class="field">
-      Notis till spelledaren
-      <input bind:value={question.cue} maxlength="1000" placeholder="Börja vid 0:45" />
-    </label>
-    <div class="field">
-      Eller en egen ljudfil, som spelas på tv:n
-      <FilePicker bind:value={question.audio} kind="audio" label="Ljudfil" />
-    </div>
-    {#if question.audio}
-      <label class="field">
-        Starta ljudfilen vid, sekunder
-        <input
-          type="number"
-          bind:value={question.audio_start}
-          min="0"
-          max="3600"
-          step="0.5"
-          required
-        />
+    {#if !first}
+      <label class="check">
+        <input type="checkbox" bind:checked={question.same_song} />
+        Samma låt som förra frågan
       </label>
+    {/if}
+    {#if first || !question.same_song}
+      <label class="field">
+        Spotify-länk till låten
+        <input
+          value={question.spotify ? `https://open.spotify.com/track/${question.spotify}` : ''}
+          onchange={(event) => (question.spotify = event.currentTarget.value.trim() || null)}
+          placeholder="https://open.spotify.com/track/…"
+        />
+        <small>Öppnas i Spotify från värdvyn. Du startar och pausar själv.</small>
+      </label>
+      <label class="field">
+        Notis till spelledaren
+        <input bind:value={question.cue} maxlength="1000" placeholder="Börja vid 0:45" />
+      </label>
+      <div class="field">
+        Eller en egen ljudfil, som spelas på tv:n
+        <FilePicker bind:value={question.audio} kind="audio" label="Ljudfil" />
+      </div>
+      {#if question.audio}
+        <label class="field">
+          Starta ljudfilen vid, sekunder
+          <input
+            type="number"
+            bind:value={question.audio_start}
+            min="0"
+            max="3600"
+            step="0.5"
+            required
+          />
+        </label>
+      {/if}
     {/if}
   </fieldset>
 {/if}
@@ -77,6 +89,13 @@
     margin: 0;
     border: 1px dashed var(--brass-dark);
     border-radius: 5px;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
   }
 
   legend {

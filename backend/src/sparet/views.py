@@ -96,17 +96,17 @@ def public_view(live: Live, connected: set[str]) -> View:
 
 def tv_view(live: Live, connected: set[str], join_url: str | None) -> View:
     view = public_view(live, connected)
-    question = live.current_question if view["round"] else None
+    song = live.current_song if view["round"] else None
     view |= {
         "role": "tv",
         "pin": live.pin,
         "join_url": join_url,
         "audio": {
             "run": live.audio_run,
-            "src": _media(question.audio),
-            "start": question.audio_start,
+            "src": _media(song.audio),
+            "start": song.audio_start,
         }
-        if live.audio_run is not None and question
+        if live.audio_run is not None and song
         else None,
     }
     return view
@@ -147,10 +147,12 @@ def host_view(live: Live, connected: set[str], join_url: str | None, tv_count: i
             source = round_
         else:
             source = round_.questions[live.item]
+            song = live.current_song
             secret = {
-                "audio": _media(source.audio),
-                "spotify": source.spotify,
-                "cue": source.cue,
+                "audio": _media(song.audio),
+                "spotify": song.spotify,
+                "cue": song.cue,
+                "same_song": song is not source,
             }
         view["secret"] = secret | {
             "answer": source.answer,

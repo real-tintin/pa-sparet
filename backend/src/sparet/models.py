@@ -81,6 +81,8 @@ class Question(Content):
     audio_start: Annotated[float, Field(ge=0, le=3600)] = 0
     spotify: Annotated[str | None, AfterValidator(_spotify_track)] = None
     cue: Long = ""
+    # Use the music of the question before this one, so one song can have several questions.
+    same_song: bool = False
 
 
 class QuizRound(Content):
@@ -88,6 +90,12 @@ class QuizRound(Content):
     kind: Literal["questions", "music"]
     title: Short = ""
     questions: Annotated[list[Question], Field(max_length=30)] = []
+
+    def song_index(self, index: int) -> int:
+        """The question that holds the music for question `index`."""
+        while index > 0 and self.questions[index].same_song:
+            index -= 1
+        return index
 
 
 Round = Annotated[JourneyRound | QuizRound, Field(discriminator="kind")]
@@ -118,14 +126,18 @@ def game_problems(game: Game) -> list[str]:
         else:
             if not round_.questions:
                 problems.append(f"{where}: det finns inga frågor.")
-            for question_number, question in enumerate(round_.questions, 1):
+            for index, question in enumerate(round_.questions):
+                question_number = index + 1
+                own_song = round_.song_index(index) == index
                 at = f"{where}, fråga {question_number}"
                 if not question.text:
                     problems.append(f"{at}: frågan saknar text.")
                 if not question.answer:
                     problems.append(f"{at}: svaret saknas.")
-                if round_.kind == "music" and not (
-                    question.audio or question.spotify or question.cue
+                if (
+                    round_.kind == "music"
+                    and own_song
+                    and not (question.audio or question.spotify or question.cue)
                 ):
                     problems.append(f"{at}: lägg till ljudfil, Spotify-länk eller en notis.")
     return problems

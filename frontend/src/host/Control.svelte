@@ -142,6 +142,7 @@
 
       {#if secret.spotify || secret.audio || secret.cue}
         <div class="music">
+          {#if secret.same_song}<p><b>Samma låt som förra frågan</b></p>{/if}
           {#if secret.spotify}
             <a class="btn primary" href="spotify:track:{secret.spotify}">Öppna i Spotify</a>
             <a

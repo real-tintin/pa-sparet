@@ -62,6 +62,9 @@ Paste a link to a track. During the game, _Öppna i Spotify_ opens it in the Spo
 where you press it. You start and pause the music yourself, so keep the Spotify window away from the
 TV: it shows the title.
 
+To ask several questions about one song, tick _Samma låt som förra frågan_ on the questions after the
+first.
+
 It is only a link. Spotify's [developer policy](https://developer.spotify.com/policy) doesn't allow
 quiz games to use its API, so don't add an integration without written approval from them.
 

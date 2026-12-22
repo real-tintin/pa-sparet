@@ -24,6 +24,7 @@ export const newQuestion = (): Question => ({
   audio_start: 0,
   spotify: null,
   cue: '',
+  same_song: false,
 });
 
 export function newRound(kind: RoundKind): Round {

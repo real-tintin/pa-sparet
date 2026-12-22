@@ -83,6 +83,7 @@ export interface HostView extends PublicView {
     audio?: string | null;
     spotify?: string | null;
     cue?: string;
+    same_song?: boolean;
     attempts: {
       team_id: string;
       text: string;
@@ -125,6 +126,7 @@ export interface Question {
   audio_start: number;
   spotify: string | null;
   cue: string;
+  same_song: boolean;
 }
 
 export interface QuizRound {

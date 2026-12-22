@@ -4,6 +4,7 @@ import pytest
 
 from sparet.engine import HORNS, MAX_TEAMS, GameError, Live, start_game
 from sparet.models import Game, game_problems
+from sparet.views import host_view, tv_view
 
 
 def ids(live):
@@ -210,3 +211,45 @@ def test_game_saved_before_horns_existed_still_loads(live):
 def test_every_horn_has_a_sound():
     folder = Path(__file__).parents[2] / "frontend/src/tv/horns"
     assert {path.stem for path in folder.glob("*.wav")} == set(HORNS)
+
+
+def shared_song_game():
+    clip = "0" * 32 + ".wav"
+    questions = [
+        {"text": "Titel?", "answer": "A", "audio": clip, "audio_start": 7, "cue": "Notis"},
+        {"text": "Artist?", "answer": "B", "same_song": True},
+        {"text": "Land?", "answer": "C", "same_song": True},
+        {"text": "Ny låt?", "answer": "D", "cue": "Annan"},
+    ]
+    return Game.model_validate({"rounds": [{"kind": "music", "questions": questions}]})
+
+
+def test_questions_can_share_a_song():
+    live = start_game(shared_song_game())
+    live.join("Ånglok", "a")
+    live.next(0)
+    live.next(0)
+    seen = []
+    for _ in range(4):
+        live.next(0)  # open the question
+        tv = tv_view(live, set(), None)["audio"]
+        secret = host_view(live, set(), None, 0)["secret"]
+        seen.append((tv and tv["start"], secret["cue"], secret["same_song"]))
+        live.next(0)
+        assert live.audio_run is None
+        live.next(0)
+        live.next(0)
+    assert seen == [
+        (7, "Notis", False),
+        (7, "Notis", True),
+        (7, "Notis", True),
+        (None, "Annan", False),
+    ]
+
+
+def test_first_question_needs_its_own_song():
+    game = shared_song_game()
+    del game.rounds[0].questions[0]
+    problems = game_problems(game)  # question 2 borrows from the new first one
+    assert len(problems) == 1
+    assert "fråga 1" in problems[0]

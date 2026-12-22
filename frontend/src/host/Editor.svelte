@@ -164,7 +164,11 @@
             {#each round.questions as question, i (question.id)}
               <fieldset class="question">
                 <legend>Fråga {i + 1}</legend>
-                <QuestionEditor bind:question={round.questions[i]} music={round.kind === 'music'} />
+                <QuestionEditor
+                  bind:question={round.questions[i]}
+                  music={round.kind === 'music'}
+                  first={i === 0}
+                />
                 <div class="row">
                   <button
                     type="button"

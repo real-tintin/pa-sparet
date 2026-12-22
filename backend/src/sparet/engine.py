@@ -94,6 +94,14 @@ class Live(BaseModel):
         return round_.questions[self.item] if isinstance(round_, QuizRound) else None
 
     @property
+    def current_song(self) -> Question | None:
+        """The question whose music is used now. Several questions can share one song."""
+        round_ = self.current_round
+        if not isinstance(round_, QuizRound):
+            return None
+        return round_.questions[round_.song_index(self.item)]
+
+    @property
     def key(self) -> str:
         return f"{self.round}:{self.item}"
 
@@ -226,7 +234,7 @@ class Live(BaseModel):
                 question = self.current_question
                 self.phase = "question"
                 self.deadline = now + question.seconds if question.seconds else None
-                if question.audio and self.audio_run is None:
+                if self.current_song.audio and self.audio_run is None:
                     self.play_audio()
             case "question":
                 self.close_question()
@@ -293,9 +301,9 @@ class Live(BaseModel):
         self.adjustments.append(Adjustment(team_id=team_id, points=points, reason=reason[:100]))
 
     def play_audio(self) -> None:
-        question = self.current_question
+        song = self.current_song
         if self.phase not in ("ready", "question", "judging", "reveal") or not (
-            question and question.audio
+            song and song.audio
         ):
             raise GameError("Det finns inget ljud att spela.")
         self.audio_count += 1
