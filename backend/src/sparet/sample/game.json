@@ -1,0 +1,167 @@
+{
+  "title": "Provresan",
+  "rounds": [
+    {
+      "kind": "city",
+      "title": "",
+      "answer": "Lissabon",
+      "accepted": [
+        "Lisbon",
+        "Lisboa"
+      ],
+      "clues": [
+        {
+          "points": 10,
+          "text": "Vi är på väg mot en stad som skakades i grunden på självaste Allhelgonadagen. Året var 1755 och hela Europa pratade om det."
+        },
+        {
+          "points": 8,
+          "text": "Här äter vi gärna en liten krämfylld bakelse. Receptet sägs komma från munkarna i stadsdelen nere vid floden."
+        },
+        {
+          "points": 6,
+          "text": "Stadens röda hängbro får många att tänka på San Francisco. På andra stranden breder en Kristusstaty ut armarna."
+        },
+        {
+          "points": 4,
+          "text": "Spårvagn 28 gnisslar uppför backarna, och från krogarna i Alfama hörs fado."
+        },
+        {
+          "points": 2,
+          "text": "Vi kliver av i Portugals huvudstad."
+        }
+      ],
+      "fact": "Jordbävningen den 1 november 1755 följdes av både flodvåg och bränder. Stadsdelen Baixa byggdes sedan upp med raka gator i rutnät."
+    },
+    {
+      "kind": "questions",
+      "title": "Frågor om Lissabon",
+      "questions": [
+        {
+          "text": "Vilken flod möter havet vid Lissabon?",
+          "answer": "Tejo",
+          "accepted": [
+            "Tajo",
+            "Tagus"
+          ]
+        },
+        {
+          "text": "Vilken portugisisk sjöfarare ledde den första seglatsen från Europa runt Afrika till Indien?",
+          "answer": "Vasco da Gama",
+          "accepted": [
+            "da Gama"
+          ]
+        },
+        {
+          "text": "Vad hette Portugals valuta före euron?",
+          "answer": "Escudo",
+          "accepted": [
+            "Escudos"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "music",
+      "title": "Tonsättare på tåget",
+      "questions": [
+        {
+          "text": "Vilken tonsättare skrev den här melodin?",
+          "answer": "Beethoven",
+          "accepted": [
+            "Ludwig van Beethoven"
+          ],
+          "audio": "9fa32fa61a3811919b6b7568da03fc1b.wav",
+          "fact": "”Till glädjen” ur nionde symfonin, som uruppfördes i Wien 1824."
+        },
+        {
+          "text": "Vilken tonsättare hör vi nu?",
+          "answer": "Mozart",
+          "accepted": [
+            "Wolfgang Amadeus Mozart"
+          ],
+          "audio": "ba96de5f1309cffb6a042a72cb14d8e3.wav",
+          "fact": "”Eine kleine Nachtmusik” från 1787."
+        },
+        {
+          "text": "I vems sal befinner vi oss, enligt styckets namn?",
+          "answer": "Bergakungens",
+          "accepted": [
+            "Bergakungen",
+            "I Bergakungens sal",
+            "Bergakungens sal"
+          ],
+          "audio": "ec6d9c8953ab272295ec0469bbed59ab.wav",
+          "fact": "Edvard Grieg skrev musiken till Henrik Ibsens ”Peer Gynt”."
+        }
+      ]
+    },
+    {
+      "kind": "city",
+      "title": "",
+      "answer": "Kiruna",
+      "accepted": [
+        "Giron"
+      ],
+      "clues": [
+        {
+          "points": 10,
+          "text": "Staden vi söker räknar år 1900 som sitt födelseår. En geolog vid namn Hjalmar var den som bestämde."
+        },
+        {
+          "points": 8,
+          "text": "Den som reser hit i midsommartid kan lämna ficklampan hemma. Solen går inte ner på flera veckor."
+        },
+        {
+          "points": 6,
+          "text": "Några mil utanför staden skjuts raketer upp från Esrange."
+        },
+        {
+          "points": 4,
+          "text": "Härifrån rullar malmtågen mot Narvik."
+        },
+        {
+          "points": 2,
+          "text": "Sveriges nordligaste stad är själv på resande fot. I augusti 2025 rullade kyrkan till sin nya plats."
+        }
+      ],
+      "fact": "Staden flyttas eftersom gruvbrytningen påverkar marken under den."
+    },
+    {
+      "kind": "person",
+      "title": "",
+      "answer": "Alfred Nobel",
+      "accepted": [
+        "Nobel"
+      ],
+      "clues": [
+        {
+          "points": 5,
+          "text": "Jag föddes i Stockholm 1833, men som barn flyttade jag till Sankt Petersburg.",
+          "image": "4ed5d2eaed1a1fadcc41ad1d58ed603e.png"
+        },
+        {
+          "points": 4,
+          "text": "Jag uppfann hela livet och fick över 300 patent.",
+          "image": "1586ea75812da22d046b8439b86e6496.png"
+        },
+        {
+          "points": 3,
+          "text": "Tack vare mig blev det lättare att bygga järnvägstunnlar.",
+          "image": "13621569c04c27dde4aa00c3ef3ddbac.png"
+        },
+        {
+          "points": 2,
+          "text": "",
+          "image": "fc3db7a8e34b63e73a60e25d519d099c.png"
+        },
+        {
+          "points": 1,
+          "text": "Mitt testamente firas med fest varje år den 10 december.",
+          "image": "3522cfa43d8651bd28165e7aa79dee56.png"
+        }
+      ],
+      "fact": "Alfred Nobel patenterade dynamiten 1867. Han dog den 10 december 1896, och därför delas Nobelprisen ut just den dagen."
+    }
+  ]
+}

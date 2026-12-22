@@ -1,0 +1,62 @@
+min_version = "2025.1.0"
+
+[tools]
+python = "3.13.18"
+node = "24.24.0"
+uv = "0.13.15"
+pnpm = "12.29.0"
+
+[env]
+# Use the Python that mise installed instead of letting uv download another one.
+UV_PYTHON_DOWNLOADS = "never"
+
+[tasks.setup]
+description = "Install all backend, frontend and e2e packages"
+run = ["uv sync --project backend", "pnpm install"]
+
+[tasks."dev:backend"]
+hide = true
+dir = "backend"
+env = { DATA_DIR = "../.data", PUBLIC_URL = "", DEV = "1" }
+run = "uv run uvicorn sparet.main:create_app --factory --reload --reload-dir src --host 127.0.0.1 --port 8001"
+
+[tasks."dev:frontend"]
+hide = true
+run = "pnpm --filter frontend dev"
+
+[tasks.dev]
+description = "Backend and frontend with live reload on http://127.0.0.1:5183"
+depends = ["dev:backend", "dev:frontend"]
+
+[tasks.test]
+description = "Fast backend and frontend unit tests"
+run = ["uv run --project backend pytest backend/tests", "pnpm --filter frontend test"]
+
+[tasks.lint]
+description = "Check formatting, lint rules and types"
+run = [
+  "uv run --project backend ruff check backend scripts",
+  "uv run --project backend ruff format --check backend scripts",
+  "pnpm lint",
+  "pnpm check",
+]
+
+[tasks.format]
+description = "Format all code"
+run = [
+  "uv run --project backend ruff check --fix backend scripts",
+  "uv run --project backend ruff format backend scripts",
+  "pnpm format",
+]
+
+[tasks.up]
+description = "Start the game in Docker, with the phone address filled in"
+run = "scripts/up.sh"
+
+[tasks.down]
+description = "Stop the game (saved games are kept)"
+run = "docker compose down"
+
+[tasks.e2e]
+description = "Play the real container through Playwright (pass test arguments after --)"
+run = "scripts/e2e.sh"

@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+dist/
+backend/
+.data/
+**/test-results/
+**/playwright-report/

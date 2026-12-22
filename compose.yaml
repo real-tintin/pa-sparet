@@ -1,0 +1,49 @@
+name: pa-sparet
+
+services:
+  app:
+    build: .
+    image: pa-sparet
+    ports:
+      - '${PORT:-8000}:8000'
+    environment:
+      HOST_PIN: ${HOST_PIN:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  # The same image with throwaway data, for the browser tests.
+  app-test:
+    profiles: [e2e]
+    image: pa-sparet
+    environment:
+      HOST_PIN: '246810'
+      PUBLIC_URL: http://app-test:8000
+    read_only: true
+    tmpfs: [/tmp, '/data:uid=1000,gid=1000']
+    cap_drop: [ALL]
+
+  e2e:
+    profiles: [e2e]
+    build:
+      context: .
+      dockerfile: e2e/Dockerfile
+    depends_on:
+      app-test:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://app-test:8000
+      HOST_PIN: '246810'
+      CI: ${CI:-}
+    volumes:
+      - ./e2e/test-results:/tests/e2e/test-results
+      - ./e2e/playwright-report:/tests/e2e/playwright-report
+    ipc: host
+
+volumes:
+  data:
