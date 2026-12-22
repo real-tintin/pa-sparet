@@ -40,19 +40,21 @@ export interface PublicView {
   question: {
     number: number;
     total: number;
-    points: number;
     seconds: number;
-    text: string;
-    image: string | null;
+    /** Several when they are about the same song. */
+    parts: { points: number; text: string; image: string | null }[];
   } | null;
   braked: string | null;
   deadline: number | null;
-  reveal: {
-    answer: string;
-    fact: string;
-    image: string | null;
-    results: { team_id: string; text: string; correct: boolean; points: number }[];
-  } | null;
+  /** One for each question asked now, and always one in a journey. */
+  reveal: Reveal[] | null;
+}
+
+export interface Reveal {
+  answer: string;
+  fact: string;
+  image: string | null;
+  results: { team_id: string; text: string; correct: boolean; points: number }[];
 }
 
 export interface TvView extends PublicView {
@@ -63,7 +65,8 @@ export interface TvView extends PublicView {
 
 export interface PlayView extends PublicView {
   you: string;
-  your_answer: string | null;
+  /** In the same order as the questions, with blank ones as empty texts. */
+  your_answers: string[] | null;
 }
 
 export interface HostView extends PublicView {
@@ -76,22 +79,26 @@ export interface HostView extends PublicView {
   rounds: { kind: RoundKind; title: string; answer: string | null }[];
   adjustments: { team_id: string; points: number; reason: string }[];
   secret: {
-    answer: string;
-    accepted: string[];
-    fact: string;
     clues?: { points: number; text: string; image: string | null }[];
     audio?: string | null;
     spotify?: string | null;
     cue?: string;
-    same_song?: boolean;
-    attempts: {
-      team_id: string;
-      text: string;
-      points: number;
-      suggestion: boolean;
-      correct: boolean;
-    }[];
+    parts: SecretPart[];
   } | null;
+}
+
+export interface SecretPart {
+  text: string;
+  answer: string;
+  accepted: string[];
+  fact: string;
+  attempts: {
+    team_id: string;
+    text: string;
+    points: number;
+    suggestion: boolean;
+    correct: boolean;
+  }[];
 }
 
 // --- game content, as in backend/src/sparet/models.py ---
@@ -126,6 +133,7 @@ export interface Question {
   audio_start: number;
   spotify: string | null;
   cue: string;
+  /** One more question about the song before it. */
   same_song: boolean;
 }
 

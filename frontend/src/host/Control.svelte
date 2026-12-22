@@ -4,7 +4,7 @@
   import { KIND, roundTitle } from '../lib/labels';
   import type { LiveConnection } from '../lib/live.svelte';
   import TeamTag from '../lib/TeamTag.svelte';
-  import type { HostView } from '../lib/types';
+  import type { HostView, SecretPart } from '../lib/types';
 
   let { live, view }: { live: LiveConnection<HostView>; view: HostView } = $props();
 
@@ -97,6 +97,60 @@
   }
 </script>
 
+{#snippet answerTo(part: SecretPart)}
+  <p class="answer">
+    Rätt svar: <strong data-testid="host-answer">{part.answer}</strong>
+    {#if part.accepted.length}<small>Godkänns också: {part.accepted.join(', ')}</small>{/if}
+  </p>
+{/snippet}
+
+{#snippet attemptsAt(part: SecretPart, index: number)}
+  {#if part.attempts.length}
+    <h2>Lagens svar</h2>
+    <ul class="attempts" data-testid="attempts">
+      {#each part.attempts as attempt (attempt.team_id)}
+        {@const by = team(attempt.team_id)}
+        {#if by}
+          <li>
+            <TeamTag team={by} />
+            <span class="text">{attempt.text}</span>
+            <b>{attempt.points} p</b>
+            {#if view.phase === 'judging' || view.phase === 'reveal'}
+              <div
+                class="verdict"
+                role="group"
+                aria-label="Bedöm svaret från {by.name}{secret && secret.parts.length > 1
+                  ? ` på delfråga ${index + 1}`
+                  : ''}"
+              >
+                <button
+                  class:on={attempt.correct}
+                  aria-pressed={attempt.correct}
+                  onclick={() => act('judge', { team_id: by.id, correct: true, part: index })}
+                >
+                  Rätt
+                </button>
+                <button
+                  class="no"
+                  class:on={!attempt.correct}
+                  aria-pressed={!attempt.correct}
+                  onclick={() => act('judge', { team_id: by.id, correct: false, part: index })}
+                >
+                  Fel
+                </button>
+              </div>
+            {:else}
+              <small>{attempt.suggestion ? 'Verkar rätt' : 'Verkar fel'}</small>
+            {/if}
+          </li>
+        {/if}
+      {/each}
+    </ul>
+  {:else if view.phase === 'judging'}
+    <p>Inget lag svarade.</p>
+  {/if}
+{/snippet}
+
 <div class="layout">
   <section class="paper now" data-phase={view.phase}>
     {#if view.round}
@@ -115,12 +169,8 @@
     {/if}
 
     {#if secret && view.phase !== 'scores'}
-      <p class="answer">
-        Rätt svar: <strong data-testid="host-answer">{secret.answer}</strong>
-        {#if secret.accepted.length}<small>Godkänns också: {secret.accepted.join(', ')}</small>{/if}
-      </p>
-
       {#if secret.clues}
+        {@render answerTo(secret.parts[0])}
         <ol class="clues">
           {#each secret.clues as clue, i (i)}
             <li
@@ -133,16 +183,12 @@
             </li>
           {/each}
         </ol>
-      {:else if view.question}
-        <p class="question">{view.question.text}</p>
-        {#if view.phase === 'question' && view.deadline}
-          {#key view.deadline}<Countdown deadline={view.deadline} now={live.now} />{/key}
-        {/if}
+      {:else if view.phase === 'question' && view.deadline}
+        {#key view.deadline}<Countdown deadline={view.deadline} now={live.now} />{/key}
       {/if}
 
       {#if secret.spotify || secret.audio || secret.cue}
         <div class="music">
-          {#if secret.same_song}<p><b>Samma låt som förra frågan</b></p>{/if}
           {#if secret.spotify}
             <a class="btn primary" href="spotify:track:{secret.spotify}">Öppna i Spotify</a>
             <a
@@ -165,45 +211,14 @@
         </div>
       {/if}
 
-      {#if secret.attempts.length}
-        <h2>Lagens svar</h2>
-        <ul class="attempts" data-testid="attempts">
-          {#each secret.attempts as attempt (attempt.team_id)}
-            {@const by = team(attempt.team_id)}
-            {#if by}
-              <li>
-                <TeamTag team={by} />
-                <span class="text">{attempt.text}</span>
-                <b>{attempt.points} p</b>
-                {#if view.phase === 'judging' || view.phase === 'reveal'}
-                  <div class="verdict" role="group" aria-label="Bedöm svaret från {by.name}">
-                    <button
-                      class:on={attempt.correct}
-                      aria-pressed={attempt.correct}
-                      onclick={() => act('judge', { team_id: by.id, correct: true })}
-                    >
-                      Rätt
-                    </button>
-                    <button
-                      class="no"
-                      class:on={!attempt.correct}
-                      aria-pressed={!attempt.correct}
-                      onclick={() => act('judge', { team_id: by.id, correct: false })}
-                    >
-                      Fel
-                    </button>
-                  </div>
-                {:else}
-                  <small>{attempt.suggestion ? 'Verkar rätt' : 'Verkar fel'}</small>
-                {/if}
-              </li>
-            {/if}
-          {/each}
-        </ul>
-      {:else if view.phase === 'judging'}
-        <p>Inget lag svarade.</p>
-      {/if}
-      {#if secret.fact}<p class="fact"><b>Fakta:</b> {secret.fact}</p>{/if}
+      {#each secret.parts as part, i (i)}
+        {#if !secret.clues}
+          <p class="question">{secret.parts.length > 1 ? `${i + 1}. ` : ''}{part.text}</p>
+          {@render answerTo(part)}
+        {/if}
+        {@render attemptsAt(part, i)}
+        {#if part.fact}<p class="fact"><b>Fakta:</b> {part.fact}</p>{/if}
+      {/each}
     {/if}
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}

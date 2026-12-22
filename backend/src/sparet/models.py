@@ -41,6 +41,7 @@ AudioName = Annotated[str, Field(pattern=r"^[0-9a-f]{32}\.(mp3|m4a|ogg|wav)$")]
 Points = Annotated[int, Field(ge=0, le=100)]
 Short = Annotated[str, Field(max_length=200)]
 Long = Annotated[str, Field(max_length=1000)]
+MAX_PARTS = 5  # questions about one song, so they fit on the TV and a phone
 Accepted = Annotated[list[Short], Field(max_length=30)]
 
 
@@ -81,7 +82,8 @@ class Question(Content):
     audio_start: Annotated[float, Field(ge=0, le=3600)] = 0
     spotify: Annotated[str | None, AfterValidator(_spotify_track)] = None
     cue: Long = ""
-    # Use the music of the question before this one, so one song can have several questions.
+    # One more question about the song before it. They are asked, answered and revealed together,
+    # with the music and time limit of the first.
     same_song: bool = False
 
 
@@ -91,11 +93,15 @@ class QuizRound(Content):
     title: Short = ""
     questions: Annotated[list[Question], Field(max_length=30)] = []
 
-    def song_index(self, index: int) -> int:
-        """The question that holds the music for question `index`."""
-        while index > 0 and self.questions[index].same_song:
-            index -= 1
-        return index
+    def groups(self) -> list[list[int]]:
+        """Positions of the questions that are asked together."""
+        groups: list[list[int]] = []
+        for index, question in enumerate(self.questions):
+            if groups and question.same_song:
+                groups[-1].append(index)
+            else:
+                groups.append([index])
+        return groups
 
 
 Round = Annotated[JourneyRound | QuizRound, Field(discriminator="kind")]
@@ -126,20 +132,20 @@ def game_problems(game: Game) -> list[str]:
         else:
             if not round_.questions:
                 problems.append(f"{where}: det finns inga frågor.")
-            for index, question in enumerate(round_.questions):
-                question_number = index + 1
-                own_song = round_.song_index(index) == index
-                at = f"{where}, fråga {question_number}"
-                if not question.text:
-                    problems.append(f"{at}: frågan saknar text.")
-                if not question.answer:
-                    problems.append(f"{at}: svaret saknas.")
-                if (
-                    round_.kind == "music"
-                    and own_song
-                    and not (question.audio or question.spotify or question.cue)
-                ):
+            for position, group in enumerate(round_.groups(), 1):
+                at = f"{where}, {'låt' if round_.kind == 'music' else 'fråga'} {position}"
+                first = round_.questions[group[0]]
+                if round_.kind == "music" and not (first.audio or first.spotify or first.cue):
                     problems.append(f"{at}: lägg till ljudfil, Spotify-länk eller en notis.")
+                if len(group) > MAX_PARTS:
+                    problems.append(f"{at}: högst {MAX_PARTS} delfrågor per låt.")
+                for part, index in enumerate(group, 1):
+                    question = round_.questions[index]
+                    which = f"{at}, delfråga {part}" if len(group) > 1 else at
+                    if not question.text:
+                        problems.append(f"{which}: frågan saknar text.")
+                    if not question.answer:
+                        problems.append(f"{which}: svaret saknas.")
     return problems
 
 

@@ -190,7 +190,7 @@ class Hub:
                 # An answer typed for one question must not land on the next.
                 if message["step"] != live.step:
                     raise GameError("Frågan är stängd.")
-                live.answer(team_id, str(message["text"]))
+                live.answer(team_id, *[str(text) for text in message["texts"]])
             case _:
                 raise ValueError(action)
 
@@ -208,7 +208,9 @@ class Hub:
             case "release_brake":
                 live.release_brake()
             case "judge":
-                live.judge(str(message["team_id"]), message["correct"] is True)
+                live.judge(
+                    str(message["team_id"]), message["correct"] is True, int(message["part"])
+                )
             case "adjust":
                 reason = str(message.get("reason", ""))
                 live.adjust(str(message["team_id"]), int(message["points"]), reason)

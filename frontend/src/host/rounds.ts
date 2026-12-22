@@ -6,6 +6,8 @@ export function newId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export const MAX_PARTS = 5; // as in backend/src/sparet/models.py
+
 const POINTS = { city: [10, 8, 6, 4, 2], person: [5, 4, 3, 2, 1] };
 
 export const isJourney = (round: Round): round is JourneyRound =>
@@ -39,4 +41,23 @@ export function newRound(kind: RoundKind): Round {
 export function move<T>(list: T[], index: number, by: number): void {
   const [item] = list.splice(index, 1);
   list.splice(index + by, 0, item);
+}
+
+/** The questions of a music round, song by song. Those about one song are asked together. */
+export function songs(questions: Question[]): Question[][] {
+  const list: Question[][] = [];
+  for (const question of questions) {
+    if (list.length && question.same_song) list.at(-1)!.push(question);
+    else list.push([question]);
+  }
+  return list;
+}
+
+/** Remove a question. If it held the music, the next one about the same song takes over. */
+export function removeQuestion(questions: Question[], index: number): void {
+  const [removed] = questions.splice(index, 1);
+  const next = questions[index];
+  if (removed.same_song || !next?.same_song) return;
+  const { audio, audio_start, spotify, cue, seconds } = removed;
+  Object.assign(next, { audio, audio_start, spotify, cue, seconds, same_song: false });
 }

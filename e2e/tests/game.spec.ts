@@ -246,6 +246,57 @@ test('questions, music and Vem där from start to finish @webkit', async ({ nigh
   ]);
 });
 
+test('questions about one song are asked, answered and revealed together @webkit', async ({
+  night,
+}) => {
+  const host = await night.host();
+  await host.start('En låt', [
+    {
+      kind: 'music',
+      questions: [
+        { text: 'Vad heter låten?', answer: 'Visan', points: 1, seconds: 0, cue: 'Spela' },
+        { text: 'Vem sjunger?', answer: 'Alfa', points: 1, same_song: true },
+        { text: 'Vilket land?', answer: 'Schweiz', points: 2, same_song: true },
+      ],
+    },
+  ]);
+  const tv = await night.tv();
+  const pin = await pinOf(tv);
+  const a = await night.phone(pin, 'Alfa');
+  const b = await night.phone(pin, 'Beta');
+
+  await host.next('intro');
+  await host.next('ready');
+  for (const text of ['Vad heter låten?', 'Vem sjunger?', 'Vilket land?']) {
+    await expect(tv.getByTestId('question')).toContainText(text);
+    await expect(a.page.getByText(text)).toBeVisible();
+  }
+  await host.next('question');
+
+  // Enter moves to the next field instead of locking half the answers.
+  await a.page.getByLabel('Vad heter låten?').fill('Visan');
+  await a.page.keyboard.press('Enter');
+  await a.page.keyboard.type('Beta');
+  await a.page.getByLabel('Vilket land?').fill('schweitz');
+  await a.page.getByRole('button', { name: 'Lås svaren' }).click();
+  await expect(a.page.getByText('Era svar är låsta')).toBeVisible();
+  await b.page.getByLabel('Vem sjunger?').fill('Alfa');
+  await b.page.getByRole('button', { name: 'Lås svaren' }).click();
+
+  await host.phase('judging');
+  await host.page
+    .getByRole('group', { name: 'Bedöm svaret från Alfa på delfråga 2' })
+    .getByRole('button', { name: 'Rätt' })
+    .click();
+  await host.next('reveal');
+  await expect(tv.getByTestId('answer')).toHaveText(['Visan', 'Alfa', 'Schweiz']);
+  await expect(tv.getByText('+4')).toBeVisible();
+  await expect(a.page.getByText('Rätt! +2 poäng')).toBeVisible();
+  await expect(b.page.getByText('Ni lämnade inget svar.')).toHaveCount(2);
+  await host.next('scores');
+  await expect(host.page.getByTestId('score')).toHaveText(['4', '1']);
+});
+
 test('ten phones play together', async ({ night }) => {
   test.slow();
   const host = await night.host();

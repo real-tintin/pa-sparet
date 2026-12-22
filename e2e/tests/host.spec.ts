@@ -26,13 +26,13 @@ test('a game made in the editor can be saved, exported, imported and played', as
   await page.getByRole('button', { name: 'Spara' }).click();
   await expect(page.getByText('Spelet är klart att starta')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Lägg till fråga' }).click();
+  await page.getByRole('button', { name: 'Lägg till delfråga' }).click();
+  await expect(link).toHaveCount(1);
   await page.getByLabel('Fråga', { exact: true }).nth(1).fill('Vem sjunger?');
   await page.getByLabel('Rätt svar').nth(1).fill('Alfa');
-  await page.getByRole('button', { name: 'Spara' }).click();
-  await expect(page.getByText('1 sak kvar innan')).toBeVisible();
-  await page.getByLabel('Samma låt som förra frågan').check();
-  await expect(link).toHaveCount(1);
+  await page.getByRole('button', { name: 'Ta bort delfråga 1' }).click();
+  await expect(page.getByLabel('Fråga', { exact: true })).toHaveValue('Vem sjunger?');
+  await expect(link).toHaveValue(/b{22}/);
   await page.getByRole('button', { name: 'Spara' }).click();
   await expect(page.getByText('Spelet är klart att starta')).toBeVisible();
 

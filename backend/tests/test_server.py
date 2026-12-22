@@ -158,14 +158,14 @@ def test_play_over_sockets_and_survive_a_restart(settings, game):
         assert a.act("brake") is None
         assert "hann före" in b.act("brake")
         a.wait(lambda view: view["phase"] == "braked")
-        assert a.act("answer", step=a.view["step"], text="Goteborg") is None
+        assert a.act("answer", step=a.view["step"], texts=["Goteborg"]) is None
         assert "kan inte styra" in tv.act("next", step="x")
         assert "gick fel" in a.act("next")
 
     with running(settings) as client:
         a = Screen(client, "team", token_a)
         assert a.view["phase"] == "clue"
-        assert a.view["your_answer"] == "Goteborg"
+        assert a.view["your_answers"] == ["Goteborg"]
         assert Screen(client, "team", "made-up").view is None
 
 

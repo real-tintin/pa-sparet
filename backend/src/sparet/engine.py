@@ -71,7 +71,7 @@ class Live(BaseModel):
     teams: list[Team] = []
     phase: Phase = "lobby"
     round: int = 0
-    item: int = 0  # question in a quiz round
+    item: int = 0  # question in a quiz round, the first of those asked together
     clue: int = 0  # clue in a journey round
     braked: str | None = None
     deadline: float | None = None  # epoch seconds
@@ -89,21 +89,21 @@ class Live(BaseModel):
         return self.game.rounds[self.round]
 
     @property
+    def items(self) -> list[int]:
+        """The questions asked now: several when they are about the same song."""
+        round_ = self.current_round
+        if isinstance(round_, JourneyRound):
+            return [0]
+        return next(group for group in round_.groups() if self.item in group)
+
+    @property
     def current_question(self) -> Question | None:
+        """The first question asked now, which holds the music and the time limit."""
         round_ = self.current_round
-        return round_.questions[self.item] if isinstance(round_, QuizRound) else None
+        return round_.questions[self.items[0]] if isinstance(round_, QuizRound) else None
 
-    @property
-    def current_song(self) -> Question | None:
-        """The question whose music is used now. Several questions can share one song."""
-        round_ = self.current_round
-        if not isinstance(round_, QuizRound):
-            return None
-        return round_.questions[round_.song_index(self.item)]
-
-    @property
-    def key(self) -> str:
-        return f"{self.round}:{self.item}"
+    def key(self, item: int) -> str:
+        return f"{self.round}:{item}"
 
     @property
     def step(self) -> str:
@@ -111,8 +111,12 @@ class Live(BaseModel):
         return f"{self.id}:{self.phase}:{self.round}:{self.item}:{self.clue}"
 
     @property
-    def attempts(self) -> dict[str, Attempt]:
-        return self.results.get(self.key, {})
+    def attempts(self) -> list[dict[str, Attempt]]:
+        """The teams' answers to each question asked now. Blank ones are left out."""
+        return [self.results.get(self.key(item), {}) for item in self.items]
+
+    def answered(self, team_id: str) -> bool:
+        return any(team_id in attempts for attempts in self.attempts)
 
     def team(self, team_id: str) -> Team:
         for team in self.teams:
@@ -180,36 +184,41 @@ class Live(BaseModel):
             raise GameError("Ett annat lag hann före.")
         if self.phase != "clue":
             raise GameError("Det går inte att bromsa just nu.")
-        if team_id in self.attempts:
+        if self.answered(team_id):
             raise GameError("Ni har redan svarat på den här resan.")
         self.phase = "braked"
         self.braked = team_id
 
-    def answer(self, team_id: str, text: str) -> None:
+    def answer(self, team_id: str, *texts: str) -> None:
+        """One text for each question asked now. All but one may be blank."""
         self.team(team_id)
-        text = " ".join(text.split())
-        if not text or len(text) > MAX_ANSWER:
+        texts = [" ".join(text.split()) for text in texts]
+        if not any(texts) or max(map(len, texts)) > MAX_ANSWER:
             raise GameError(f"Svaret måste vara 1–{MAX_ANSWER} tecken.")
         round_ = self.current_round
         if isinstance(round_, JourneyRound):
             if self.phase != "braked" or self.braked != team_id:
                 raise GameError("Ni måste bromsa innan ni svarar.")
-            source, points = round_, round_.clues[self.clue].points
+            sources = [(round_, round_.clues[self.clue].points)]
         else:
             if self.phase != "question":
                 raise GameError("Frågan är stängd.")
-            if team_id in self.attempts:
+            if self.answered(team_id):
                 raise GameError("Ni har redan svarat.")
-            source = round_.questions[self.item]
-            points = source.points
-        self.results.setdefault(self.key, {})[team_id] = Attempt(
-            text=text,
-            points=points,
-            suggestion=suggest(text, [source.answer, *source.accepted]),
-        )
+            questions = [round_.questions[item] for item in self.items]
+            sources = [(question, question.points) for question in questions]
+        if len(texts) != len(sources):
+            raise GameError("Svaren stämmer inte med frågorna. Ladda om sidan.")
+        for item, text, (source, points) in zip(self.items, texts, sources, strict=True):
+            if text:
+                self.results.setdefault(self.key(item), {})[team_id] = Attempt(
+                    text=text,
+                    points=points,
+                    suggestion=suggest(text, [source.answer, *source.accepted]),
+                )
         if self.phase == "braked":
             self.release_brake()
-        elif all(team.id in self.attempts for team in self.teams):
+        elif all(self.answered(team.id) for team in self.teams):
             self.close_question()
 
     # --- host ----------------------------------------------------------------------
@@ -234,20 +243,22 @@ class Live(BaseModel):
                 question = self.current_question
                 self.phase = "question"
                 self.deadline = now + question.seconds if question.seconds else None
-                if self.current_song.audio and self.audio_run is None:
+                if question.audio and self.audio_run is None:
                     self.play_audio()
             case "question":
                 self.close_question()
             case "judging":
-                for attempt in self.attempts.values():
-                    attempt.verdict = attempt.correct
-                self.revealed.append(self.key)
+                for item, attempts in zip(self.items, self.attempts, strict=True):
+                    for attempt in attempts.values():
+                        attempt.verdict = attempt.correct
+                    if self.key(item) not in self.revealed:
+                        self.revealed.append(self.key(item))
                 self.phase = "reveal"
             case "reveal":
                 self.stop_audio()
                 round_ = self.current_round
-                if isinstance(round_, QuizRound) and self.item + 1 < len(round_.questions):
-                    self.item += 1
+                if isinstance(round_, QuizRound) and self.items[-1] + 1 < len(round_.questions):
+                    self.item = self.items[-1] + 1
                     self.phase = "ready"
                 else:
                     self.phase = "scores"
@@ -287,12 +298,12 @@ class Live(BaseModel):
         self.phase = "clue"
         self.braked = None
 
-    def judge(self, team_id: str, correct: bool) -> None:
+    def judge(self, team_id: str, correct: bool, part: int = 0) -> None:
         if self.phase not in ("judging", "reveal"):
             raise GameError("Svaren kan inte bedömas just nu.")
-        if team_id not in self.attempts:
+        if not 0 <= part < len(self.items) or team_id not in self.attempts[part]:
             raise GameError("Laget har inte svarat.")
-        self.attempts[team_id].verdict = correct
+        self.attempts[part][team_id].verdict = correct
 
     def adjust(self, team_id: str, points: int, reason: str) -> None:
         self.team(team_id)
@@ -301,9 +312,9 @@ class Live(BaseModel):
         self.adjustments.append(Adjustment(team_id=team_id, points=points, reason=reason[:100]))
 
     def play_audio(self) -> None:
-        song = self.current_song
+        question = self.current_question
         if self.phase not in ("ready", "question", "judging", "reveal") or not (
-            song and song.audio
+            question and question.audio
         ):
             raise GameError("Det finns inget ljud att spela.")
         self.audio_count += 1

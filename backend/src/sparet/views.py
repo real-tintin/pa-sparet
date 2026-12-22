@@ -8,7 +8,7 @@ instead of being stripped down from the full state.
 from typing import Any
 
 from .engine import Live
-from .models import JourneyRound
+from .models import JourneyRound, Question
 
 View = dict[str, Any]
 
@@ -17,12 +17,21 @@ def _media(name: str | None) -> str | None:
     return f"/media/{name}" if name else None
 
 
+def _sources(live: Live) -> list[JourneyRound] | list[Question]:
+    """What is asked now. Each has an answer, a fact and a picture."""
+    round_ = live.current_round
+    if isinstance(round_, JourneyRound):
+        return [round_]
+    return [round_.questions[item] for item in live.items]
+
+
 def public_view(live: Live, connected: set[str]) -> View:
     """Safe for everybody in the room."""
     scores = live.scores()
     in_round = live.phase not in ("lobby", "finished")
     round_ = live.current_round if in_round else None
-    attempts = live.attempts if in_round else {}
+    attempts = live.attempts if in_round else [{}]
+    sources = _sources(live) if in_round else []
     view: View = {
         "phase": live.phase,
         "step": live.step,
@@ -35,8 +44,8 @@ def public_view(live: Live, connected: set[str]) -> View:
                 "horn": team.horn,
                 "score": scores[team.id],
                 "connected": team.id in connected,
-                "answered": team.id in attempts,
-                "locked_points": attempts[team.id].points if team.id in attempts else None,
+                "answered": in_round and live.answered(team.id),
+                "locked_points": attempts[0][team.id].points if team.id in attempts[0] else None,
             }
             for team in live.teams
         ],
@@ -66,47 +75,54 @@ def public_view(live: Live, connected: set[str]) -> View:
                 "image": _media(clue.image),
             }
     elif live.phase in ("ready", "question", "judging", "reveal"):
-        question = round_.questions[live.item]
+        groups = round_.groups()
         view["question"] = {
-            "number": live.item + 1,
-            "total": len(round_.questions),
-            "points": question.points,
-            "seconds": question.seconds,
-            "text": question.text,
-            "image": _media(question.image),
-        }
-    if live.phase == "reveal":
-        source = round_ if isinstance(round_, JourneyRound) else round_.questions[live.item]
-        view["reveal"] = {
-            "answer": source.answer,
-            "fact": source.fact,
-            "image": _media(source.image),
-            "results": [
+            "number": groups.index(live.items) + 1,
+            "total": len(groups),
+            "seconds": sources[0].seconds,
+            "parts": [
                 {
-                    "team_id": team_id,
-                    "text": attempt.text,
-                    "correct": attempt.correct,
-                    "points": attempt.points if attempt.correct else 0,
+                    "points": question.points,
+                    "text": question.text,
+                    "image": _media(question.image),
                 }
-                for team_id, attempt in attempts.items()
+                for question in sources
             ],
         }
+    if live.phase == "reveal":
+        view["reveal"] = [
+            {
+                "answer": source.answer,
+                "fact": source.fact,
+                "image": _media(source.image),
+                "results": [
+                    {
+                        "team_id": team_id,
+                        "text": attempt.text,
+                        "correct": attempt.correct,
+                        "points": attempt.points if attempt.correct else 0,
+                    }
+                    for team_id, attempt in given.items()
+                ],
+            }
+            for source, given in zip(sources, attempts, strict=True)
+        ]
     return view
 
 
 def tv_view(live: Live, connected: set[str], join_url: str | None) -> View:
     view = public_view(live, connected)
-    song = live.current_song if view["round"] else None
+    question = live.current_question if view["round"] else None
     view |= {
         "role": "tv",
         "pin": live.pin,
         "join_url": join_url,
         "audio": {
             "run": live.audio_run,
-            "src": _media(song.audio),
-            "start": song.audio_start,
+            "src": _media(question.audio),
+            "start": question.audio_start,
         }
-        if live.audio_run is not None and song
+        if live.audio_run is not None and question
         else None,
     }
     return view
@@ -114,8 +130,11 @@ def tv_view(live: Live, connected: set[str], join_url: str | None) -> View:
 
 def team_view(live: Live, connected: set[str], team_id: str) -> View:
     view = public_view(live, connected)
-    attempt = live.attempts.get(team_id) if view["round"] else None
-    view |= {"role": "team", "you": team_id, "your_answer": attempt.text if attempt else None}
+    answers = None
+    if view["round"] and live.answered(team_id):
+        given = [attempts.get(team_id) for attempts in live.attempts]
+        answers = [attempt.text if attempt else "" for attempt in given]
+    view |= {"role": "team", "you": team_id, "your_answers": answers}
     return view
 
 
@@ -144,29 +163,32 @@ def host_view(live: Live, connected: set[str], join_url: str | None, tv_count: i
         round_ = live.current_round
         if isinstance(round_, JourneyRound):
             secret = {"clues": [c.model_dump() | {"image": _media(c.image)} for c in round_.clues]}
-            source = round_
         else:
-            source = round_.questions[live.item]
-            song = live.current_song
+            song = live.current_question
             secret = {
                 "audio": _media(song.audio),
                 "spotify": song.spotify,
                 "cue": song.cue,
-                "same_song": song is not source,
             }
         view["secret"] = secret | {
-            "answer": source.answer,
-            "accepted": source.accepted,
-            "fact": source.fact,
-            "attempts": [
+            "parts": [
                 {
-                    "team_id": team_id,
-                    "text": a.text,
-                    "points": a.points,
-                    "suggestion": a.suggestion,
-                    "correct": a.correct,
+                    "text": source.text if isinstance(source, Question) else "",
+                    "answer": source.answer,
+                    "accepted": source.accepted,
+                    "fact": source.fact,
+                    "attempts": [
+                        {
+                            "team_id": team_id,
+                            "text": a.text,
+                            "points": a.points,
+                            "suggestion": a.suggestion,
+                            "correct": a.correct,
+                        }
+                        for team_id, a in given.items()
+                    ],
                 }
-                for team_id, a in live.attempts.items()
-            ],
+                for source, given in zip(_sources(live), live.attempts, strict=True)
+            ]
         }
     return view

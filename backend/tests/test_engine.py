@@ -4,7 +4,7 @@ import pytest
 
 from sparet.engine import HORNS, MAX_TEAMS, GameError, Live, start_game
 from sparet.models import Game, game_problems
-from sparet.views import host_view, tv_view
+from sparet.views import host_view, team_view, tv_view
 
 
 def ids(live):
@@ -224,32 +224,55 @@ def shared_song_game():
     return Game.model_validate({"rounds": [{"kind": "music", "questions": questions}]})
 
 
-def test_questions_can_share_a_song():
+def test_questions_about_one_song_are_played_together():
     live = start_game(shared_song_game())
-    live.join("Ånglok", "a")
+    a = live.join("Ånglok", "a").id
+    b = live.join("Rälsbuss", "b").id
     live.next(0)
     live.next(0)
-    seen = []
-    for _ in range(4):
-        live.next(0)  # open the question
-        tv = tv_view(live, set(), None)["audio"]
-        secret = host_view(live, set(), None, 0)["secret"]
-        seen.append((tv and tv["start"], secret["cue"], secret["same_song"]))
-        live.next(0)
-        assert live.audio_run is None
-        live.next(0)
-        live.next(0)
-    assert seen == [
-        (7, "Notis", False),
-        (7, "Notis", True),
-        (7, "Notis", True),
-        (None, "Annan", False),
-    ]
+    view = team_view(live, set(), a)
+    assert [part["text"] for part in view["question"]["parts"]] == ["Titel?", "Artist?", "Land?"]
+    assert (view["question"]["number"], view["question"]["total"]) == (1, 2)
+    live.next(0)
+    assert tv_view(live, set(), None)["audio"]["start"] == 7
+
+    with pytest.raises(GameError):
+        live.answer(a, "A")
+    live.answer(a, "A", "fel", "")
+    assert team_view(live, set(), a)["your_answers"] == ["A", "fel", ""]
+    with pytest.raises(GameError, match="redan"):
+        live.answer(a, "", "", "C")
+    assert live.phase == "question"
+    live.answer(b, "A", "B", "C")
+    assert live.phase == "judging"
+
+    live.judge(a, True, 1)
+    with pytest.raises(GameError):
+        live.judge(a, True, 2)  # left blank
+    assert live.scores() == {a: 0, b: 0}
+    live.next(0)
+    assert live.scores() == {a: 4, b: 6}
+    live.next(0)
+    assert (live.phase, live.item) == ("ready", 3)
+    assert host_view(live, set(), None, 0)["secret"]["cue"] == "Annan"
 
 
-def test_first_question_needs_its_own_song():
+def test_a_game_saved_between_questions_about_one_song_counts_each_once():
+    live = start_game(shared_song_game())
+    a = live.join("Ånglok", "a").id
+    live.next(0)
+    live.next(0)
+    live.next(0)
+    live.answer(a, "A", "", "")
+    live.next(0)
+    live.item, live.phase = 1, "judging"  # as an earlier version could leave it
+    live.next(0)
+    assert live.scores() == {a: 2}
+
+
+def test_the_song_belongs_to_the_first_question():
     game = shared_song_game()
     del game.rounds[0].questions[0]
-    problems = game_problems(game)  # question 2 borrows from the new first one
+    problems = game_problems(game)
     assert len(problems) == 1
-    assert "fråga 1" in problems[0]
+    assert "låt 1: lägg till ljudfil" in problems[0]

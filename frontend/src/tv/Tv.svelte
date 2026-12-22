@@ -22,6 +22,7 @@
   );
   const dusk = $derived(view?.clue ? (view.clue.number - 1) / Math.max(1, view.clue.total - 1) : 0);
   const teamName = (id: string) => view?.teams.find((team) => team.id === id);
+  const points = $derived(view?.question?.parts.reduce((sum, part) => sum + part.points, 0) ?? 0);
   const crowded = $derived((view?.teams.length ?? 0) > 5);
   const phase = $derived(view?.phase);
   const step = $derived(view?.step);
@@ -43,7 +44,10 @@
       if (phase === 'intro') sound.whistle();
       else if (phase === 'braked' && braker) sound.horn(braker.horn);
       else if (phase === 'clue' || phase === 'ready' || phase === 'judging') sound.bell();
-      else if (phase === 'reveal' && !view?.reveal?.results.some((result) => result.correct)) {
+      else if (
+        phase === 'reveal' &&
+        !view?.reveal?.some((part) => part.results.some((result) => result.correct))
+      ) {
         sound.horn('trombone');
       } else if (phase === 'reveal' || phase === 'finished') sound.fanfare();
     });
@@ -167,17 +171,31 @@
         </div>
       {/if}
     {:else if view.question && view.phase !== 'reveal'}
-      <div class="clue rise" class:picture={view.question.image}>
+      {@const parts = view.question.parts}
+      <div class="clue rise" class:picture={parts.length === 1 && parts[0].image}>
         <div class="points">
-          <strong>{view.question.points}</strong><span>poäng</span>
+          <strong>{points}</strong><span>poäng</span>
         </div>
         <div class="paper telegram">
-          {#if view.question.image}<img src={view.question.image} alt="Till frågan" />{/if}
+          {#if parts.length === 1 && parts[0].image}<img
+              src={parts[0].image}
+              alt="Till frågan"
+            />{/if}
           <div>
             <small>Fråga {view.question.number} av {view.question.total}</small>
-            <p class:long={view.question.text.length > 180} data-testid="question">
-              {view.question.text}
-            </p>
+            {#if parts.length === 1}
+              <p class:long={parts[0].text.length > 180} data-testid="question">{parts[0].text}</p>
+            {:else}
+              <ol class="parts" class:many={parts.length > 3} data-testid="question">
+                {#each parts as part, i (i)}
+                  <li>
+                    {#if part.image}<img src={part.image} alt="Till delfråga {i + 1}" />{/if}
+                    <span>{part.text}</span>
+                    <b>{part.points} p</b>
+                  </li>
+                {/each}
+              </ol>
+            {/if}
           </div>
         </div>
         <div class="clock">
@@ -190,20 +208,48 @@
           {/if}
         </div>
       </div>
+    {:else if view.reveal && view.reveal.length > 1}
+      <div class="reveal rise">
+        <ol class="answers" class:compact={crowded || view.reveal.length > 3}>
+          {#each view.reveal as part, i (i)}
+            <li class="enamel">
+              {#if part.image}<img src={part.image} alt={part.answer} />{/if}
+              <div>
+                <p>{view.question?.parts[i].text}</p>
+                <h1 data-testid="answer">{part.answer}</h1>
+                {#if part.fact}<small>{part.fact}</small>{/if}
+              </div>
+            </li>
+          {/each}
+        </ol>
+        <!-- One line for each team, or ten teams with several answers wouldn't fit. -->
+        <ul class="results">
+          {#each view.teams.filter((team) => team.answered) as team (team.id)}
+            {@const own = view.reveal.map((part) =>
+              part.results.find((r) => r.team_id === team.id),
+            )}
+            <li>
+              <TeamTag {team}>
+                {#each own as result, i (i)}
+                  <b class:right={result?.correct}>{result?.correct ? '✓' : result ? '✗' : '–'}</b>
+                {/each}
+                <span>+{own.reduce((sum, result) => sum + (result?.points ?? 0), 0)}</span>
+              </TeamTag>
+            </li>
+          {/each}
+        </ul>
+      </div>
     {:else if view.reveal}
-      <div class="reveal rise" class:picture={view.reveal.image}>
+      {@const reveal = view.reveal[0]}
+      <div class="reveal rise" class:picture={reveal.image}>
         <div class="enamel">
           <p>Rätt svar</p>
-          <h1 data-testid="answer">{view.reveal.answer}</h1>
+          <h1 data-testid="answer">{reveal.answer}</h1>
         </div>
-        {#if view.reveal.image}<img
-            class="photo"
-            src={view.reveal.image}
-            alt={view.reveal.answer}
-          />{/if}
-        {#if view.reveal.fact}<p class="paper fact">{view.reveal.fact}</p>{/if}
+        {#if reveal.image}<img class="photo" src={reveal.image} alt={reveal.answer} />{/if}
+        {#if reveal.fact}<p class="paper fact">{reveal.fact}</p>{/if}
         <ul class="results">
-          {#each view.reveal.results as result (result.team_id)}
+          {#each reveal.results as result (result.team_id)}
             {@const team = teamName(result.team_id)}
             {#if team}
               <li>
@@ -457,6 +503,35 @@
     margin: auto;
   }
 
+  .parts {
+    display: grid;
+    gap: 0.7rem;
+    margin: 0.4rem 0 0;
+    padding-left: 1.4em;
+    font-size: 1.6rem;
+  }
+
+  .parts.many {
+    gap: 0.4rem;
+    font-size: 1.25rem;
+  }
+
+  .parts li::marker {
+    color: var(--red);
+  }
+
+  .parts b {
+    color: var(--red);
+    font-size: 0.75em;
+    white-space: nowrap;
+  }
+
+  .parts img {
+    max-height: 4rem;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+  }
+
   .clock {
     flex: none;
     width: 7rem;
@@ -517,6 +592,60 @@
 
   .reveal.picture > :is(.fact, .results) {
     grid-column: 1 / -1;
+  }
+
+  .answers {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem 1.4rem;
+    margin: 0;
+    padding: 0.35rem;
+    list-style: none;
+  }
+
+  .answers li {
+    flex: 0 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    max-width: 25rem;
+    padding: 0.6rem 1.4rem 0.8rem;
+  }
+
+  .answers h1 {
+    font-size: 1.8rem;
+  }
+
+  .answers p {
+    font-size: 0.95rem;
+  }
+
+  .answers small {
+    font-size: 0.85rem;
+  }
+
+  .answers.compact {
+    gap: 0.8rem 1rem;
+  }
+
+  .answers.compact li {
+    max-width: 16.8rem;
+    padding: 0.3rem 0.9rem 0.5rem;
+  }
+
+  .answers.compact h1 {
+    font-size: 1.35rem;
+  }
+
+  .answers.compact :is(p, small) {
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+
+  .answers img {
+    max-width: 6rem;
+    max-height: 6rem;
   }
 
   .photo {

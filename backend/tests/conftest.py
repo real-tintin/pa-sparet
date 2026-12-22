@@ -28,6 +28,7 @@ def game() -> Game:
                     "kind": "music",
                     "questions": [
                         {"text": "Vem?", "answer": "Grieg", "audio": "0" * 32 + ".wav"},
+                        {"text": "Vad?", "answer": "HEMLIG-FAKTA", "same_song": True},
                     ],
                 },
                 {

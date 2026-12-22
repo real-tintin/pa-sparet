@@ -17,7 +17,7 @@
 
   let pin = $state(new URLSearchParams(location.search).get('pin') ?? '');
   let name = $state('');
-  let text = $state('');
+  let texts = $state<string[]>([]); // one for each question asked now
   let error = $state('');
   let busy = $state(false);
   let live = $state.raw<LiveConnection<PlayView> | null>(null);
@@ -26,8 +26,9 @@
   const me = $derived(view?.teams.find((team) => team.id === view.you));
   const braking = $derived(view?.phase === 'braked' && view.braked === view.you);
   const others = $derived(view?.teams.find((team) => team.id === view.braked));
-  const result = $derived(view?.reveal?.results.find((r) => r.team_id === view.you));
-  const answering = $derived(braking || (view?.phase === 'question' && view.your_answer === null));
+  const parts = $derived(view?.question?.parts ?? []);
+  const several = $derived(parts.length > 1);
+  const answering = $derived(braking || (view?.phase === 'question' && view.your_answers === null));
 
   function connect(token: string) {
     live?.close();
@@ -45,7 +46,7 @@
   $effect(() => {
     if (view?.step === lastStep) return;
     lastStep = view?.step;
-    text = '';
+    texts = [];
     error = '';
   });
 
@@ -85,7 +86,19 @@
 
   const answer = (event?: SubmitEvent) => {
     event?.preventDefault();
-    if (text.trim()) void attempt(() => live!.send('answer', { step: view!.step, text }));
+    const filled = Array.from({ length: Math.max(1, parts.length) }, (_, i) => texts[i] ?? '');
+    if (filled.some((text) => text.trim())) {
+      void attempt(() => live!.send('answer', { step: view!.step, texts: filled }));
+    }
+  };
+
+  // Enter goes to the next field, so nobody locks their answers halfway by mistake.
+  const toNext = (event: KeyboardEvent) => {
+    const fields = [...(event.currentTarget as HTMLFormElement).querySelectorAll('input')];
+    const next = fields[fields.indexOf(event.target as HTMLInputElement) + 1];
+    if (event.key !== 'Enter' || !next) return;
+    event.preventDefault();
+    next.focus();
   };
 
   const focus = (element: HTMLInputElement) => element.focus();
@@ -136,18 +149,21 @@
           <h1>{roundTitle(view.round)}</h1>
         </div>
       {:else if view.reveal}
-        <div class="paper card">
-          <p>Rätt svar</p>
-          <h1>{view.reveal.answer}</h1>
-          {#if result}
-            <p class="verdict" class:right={result.correct}>
-              {result.correct ? `Rätt! +${result.points} poäng` : 'Tyvärr, 0 poäng'}
-            </p>
-            <p>Ni svarade: {result.text}</p>
-          {:else}
-            <p>Ni lämnade inget svar.</p>
-          {/if}
-        </div>
+        {#each view.reveal as reveal, i (i)}
+          {@const result = reveal.results.find((r) => r.team_id === view.you)}
+          <div class="paper card">
+            <p>{several ? parts[i].text : 'Rätt svar'}</p>
+            <h1>{reveal.answer}</h1>
+            {#if result}
+              <p class="verdict" class:right={result.correct}>
+                {result.correct ? `Rätt! +${result.points} poäng` : 'Tyvärr, 0 poäng'}
+              </p>
+              <p>Ni svarade: {result.text}</p>
+            {:else}
+              <p>Ni lämnade inget svar.</p>
+            {/if}
+          </div>
+        {/each}
       {:else if view.phase === 'scores' || view.phase === 'finished'}
         <div class="paper card">
           <h1>{view.phase === 'finished' ? 'Slutstation' : 'Ställningen'}</h1>
@@ -175,31 +191,50 @@
                 {/key}
               </div>
             {/if}
-            <p class="worth">Fråga {view.question.number} · {view.question.points} poäng</p>
-            <p>{view.question.text}</p>
+            <p class="worth">
+              Fråga {view.question.number} · {parts.reduce((sum, part) => sum + part.points, 0)} poäng
+            </p>
+            {#if !several}
+              <p>{parts[0].text}</p>
+            {:else if answering}
+              <p>Svara på det ni kan. Ni låser allt på en gång.</p>
+            {:else}
+              <ol class="parts">
+                {#each parts as part, i (i)}<li>{part.text}</li>{/each}
+              </ol>
+            {/if}
           </div>
         {/if}
 
         {#if answering}
-          <form class="answer" onsubmit={answer}>
-            <label class="field">
-              Ert svar
-              <input
-                bind:value={text}
-                {@attach focus}
-                maxlength="120"
-                autocomplete="off"
-                autocorrect="off"
-                spellcheck="false"
-                enterkeyhint="send"
-                required
-              />
-            </label>
-            <button class="btn primary" disabled={busy}>Lås svaret</button>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <form class="answer" onsubmit={answer} onkeydown={toNext}>
+            {#each several ? parts : [null] as part, i (i)}
+              <label class="field">
+                {part ? `${part.text} (${part.points} p)` : 'Ert svar'}
+                <input
+                  bind:value={texts[i]}
+                  {@attach i === 0 && focus}
+                  maxlength="120"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  enterkeyhint={i + 1 < parts.length ? 'next' : 'send'}
+                  required={!several}
+                />
+              </label>
+            {/each}
+            <button
+              class="btn primary"
+              disabled={busy || (several && !texts.some((text) => text?.trim()))}
+            >
+              {several ? 'Lås svaren' : 'Lås svaret'}
+            </button>
           </form>
-        {:else if view.your_answer !== null}
+        {:else if view.your_answers}
           <div class="locked" role="status">
-            <span>Ert svar är låst</span><strong>{view.your_answer}</strong>
+            <span>{several ? 'Era svar är låsta' : 'Ert svar är låst'}</span>
+            {#each view.your_answers as text, i (i)}<strong>{text || '–'}</strong>{/each}
           </div>
         {:else if view.phase === 'clue'}
           <button class="brake" onclick={brake} disabled={busy}>
@@ -359,7 +394,14 @@
     text-align: left;
   }
 
-  li {
+  .parts {
+    display: grid;
+    gap: 0.4rem;
+    padding-left: 1.3rem;
+    list-style: decimal;
+  }
+
+  li:not(.parts li) {
     display: grid;
     grid-template-columns: 2rem 1fr auto;
     padding: 0.35rem 0.5rem;

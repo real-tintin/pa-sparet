@@ -36,6 +36,8 @@ Use mise. It provides the pinned Python, Node, uv and pnpm, so don't install too
 - Screens connect to `/ws`, say who they are in the first message and then send actions:
   `{id, action, ...}`. Each gets a reply with `error` set or null.
 - A round goes `intro`, `clue`/`braked` or `ready`/`question`, then `judging`, `reveal`, `scores`.
+- Music questions with `same_song` belong to the question before them. `QuizRound.groups` puts them
+  together, and each group is one step: asked, answered, judged and revealed at once.
 
 ## Rules that must hold
 

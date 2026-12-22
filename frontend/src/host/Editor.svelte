@@ -5,8 +5,17 @@
   import type { Game, GameSummary, RoundKind } from '../lib/types';
   import AnswerFields from './AnswerFields.svelte';
   import FilePicker from './FilePicker.svelte';
+  import MusicFields from './MusicFields.svelte';
   import QuestionEditor from './QuestionEditor.svelte';
-  import { isJourney, move, newQuestion, newRound } from './rounds';
+  import {
+    isJourney,
+    MAX_PARTS,
+    move,
+    newQuestion,
+    newRound,
+    removeQuestion,
+    songs,
+  } from './rounds';
 
   let { id, unsaved = $bindable() }: { id: string; unsaved: boolean } = $props();
 
@@ -160,15 +169,11 @@
               Bild som visas med svaret
               <FilePicker bind:value={round.image} kind="image" label="Bild" />
             </div>
-          {:else}
+          {:else if round.kind === 'questions'}
             {#each round.questions as question, i (question.id)}
               <fieldset class="question">
                 <legend>Fråga {i + 1}</legend>
-                <QuestionEditor
-                  bind:question={round.questions[i]}
-                  music={round.kind === 'music'}
-                  first={i === 0}
-                />
+                <QuestionEditor bind:question={round.questions[i]} timed />
                 <div class="row">
                   <button
                     type="button"
@@ -191,6 +196,73 @@
             {#if round.questions.length < 30}
               <button type="button" class="btn" onclick={() => round.questions.push(newQuestion())}>
                 Lägg till fråga
+              </button>
+            {/if}
+          {:else}
+            {#each songs(round.questions) as song, i (song[0].id)}
+              {@const first = round.questions.indexOf(song[0])}
+              <fieldset class="question">
+                <legend>Låt {i + 1}</legend>
+                <MusicFields bind:question={round.questions[first]} />
+                {#each song as question, part (question.id)}
+                  <fieldset class="question">
+                    <legend>Delfråga {part + 1}</legend>
+                    <QuestionEditor bind:question={round.questions[first + part]} timed={false} />
+                    {#if song.length > 1}
+                      <div class="row">
+                        <button
+                          type="button"
+                          class="btn small danger"
+                          onclick={() => removeQuestion(round.questions, first + part)}
+                        >
+                          Ta bort delfråga {part + 1}
+                        </button>
+                      </div>
+                    {/if}
+                  </fieldset>
+                {/each}
+                <div class="row">
+                  {#if song.length < MAX_PARTS && round.questions.length < 30}
+                    <button
+                      type="button"
+                      class="btn small"
+                      onclick={() =>
+                        round.questions.splice(first + song.length, 0, {
+                          ...newQuestion(),
+                          points: 1,
+                          same_song: true,
+                        })}
+                    >
+                      Lägg till delfråga
+                    </button>
+                  {/if}
+                  <button
+                    type="button"
+                    class="btn small"
+                    disabled={i === 0}
+                    onclick={() => {
+                      const list = songs(round.questions);
+                      move(list, i, -1);
+                      // A first question with the flag would be swallowed by the song before it.
+                      for (const [head] of list) head.same_song = false;
+                      round.questions = list.flat();
+                    }}
+                  >
+                    Flytta upp
+                  </button>
+                  <button
+                    type="button"
+                    class="btn small danger"
+                    onclick={() => round.questions.splice(first, song.length)}
+                  >
+                    Ta bort låt {i + 1}
+                  </button>
+                </div>
+              </fieldset>
+            {/each}
+            {#if round.questions.length < 30}
+              <button type="button" class="btn" onclick={() => round.questions.push(newQuestion())}>
+                Lägg till låt
               </button>
             {/if}
           {/if}
