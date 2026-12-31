@@ -64,9 +64,11 @@ export class Host {
   }
 
   /** Put a game in place without clicking through the editor, and start it. */
-  async start(title: string, rounds: object[]) {
+  async start(title: string, rounds: object[], extra = {}) {
     const { id } = await (await this.api.post('/api/games')).json();
-    const saved = await this.api.put(`/api/games/${id}`, { data: { id, title, rounds } });
+    const saved = await this.api.put(`/api/games/${id}`, {
+      data: { id, title, rounds, ...extra },
+    });
     expect(await saved.json()).toMatchObject({ problems: [] });
     await this.page.goto('/host#spel');
     await this.page.reload();

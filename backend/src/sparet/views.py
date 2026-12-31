@@ -36,6 +36,7 @@ def public_view(live: Live, connected: set[str]) -> View:
         "phase": live.phase,
         "step": live.step,
         "game_title": live.game.title,
+        "theme": live.game.theme,
         "teams": [
             {
                 "id": team.id,

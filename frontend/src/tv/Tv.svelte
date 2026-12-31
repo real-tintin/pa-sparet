@@ -5,7 +5,9 @@
   import { LiveConnection } from '../lib/live.svelte';
   import TeamTag from '../lib/TeamTag.svelte';
   import type { Horn, TvView } from '../lib/types';
+  import Fireworks from './Fireworks.svelte';
   import { Sound } from './sound';
+  import { LOOKS } from './themes';
   import TrainScene from './TrainScene.svelte';
 
   const live = new LiveConnection<TvView>('tv');
@@ -26,6 +28,18 @@
   const crowded = $derived((view?.teams.length ?? 0) > 5);
   const phase = $derived(view?.phase);
   const step = $derived(view?.step);
+  const look = $derived(LOOKS[view?.theme ?? 'standard']);
+  const someoneRight = $derived(
+    view?.reveal?.some((part) => part.results.some((result) => result.correct)) ?? false,
+  );
+  // Only once the answer is out, so the rockets never give anything away.
+  const show = $derived.by(() => {
+    if (!look.fireworks) return null;
+    if (phase === 'finished') return 'finale';
+    const journey = view?.round?.kind === 'city' || view?.round?.kind === 'person';
+    if (phase !== 'reveal' || !journey) return null;
+    return someoneRight ? 'trip' : 'fizzle';
+  });
 
   onMount(() => {
     // Everything on this screen is sized in rem, so it fills any TV the same way.
@@ -46,12 +60,8 @@
       else if (phase === 'question') {
         if (!view?.audio) sound.bell(); // the clip starts now
       } else if (phase === 'clue' || phase === 'judging') sound.bell();
-      else if (
-        phase === 'reveal' &&
-        !view?.reveal?.some((part) => part.results.some((result) => result.correct))
-      ) {
-        sound.horn('trombone');
-      } else if (phase === 'reveal' || phase === 'finished') sound.fanfare();
+      else if (phase === 'reveal' && !someoneRight) sound.horn('trombone');
+      else if (phase === 'reveal' || phase === 'finished') sound.fanfare();
     });
   });
 
@@ -100,8 +110,15 @@
 
 <audio bind:this={clip!} {muted}></audio>
 
-<main data-phase={phase ?? 'idle'} class:crowded>
-  <TrainScene {moving} {dusk} onchuff={(strong) => phase !== 'question' && sound.chuff(strong)} />
+<main data-phase={phase ?? 'idle'} data-theme={view?.theme} class:crowded>
+  <TrainScene
+    {moving}
+    {dusk}
+    {look}
+    onchuff={(strong) => phase !== 'question' && sound.chuff(strong)}
+  />
+
+  <Fireworks {show} onbang={(what) => sound.rocket(what)} />
 
   {#if view?.round && view.phase !== 'scores'}
     <header class="sign">
@@ -276,6 +293,7 @@
       </div>
     {:else if view.phase === 'scores' || view.phase === 'finished'}
       <div class="board rise" style:--teams={view.teams.length}>
+        {#if view.phase === 'finished' && look.wish}<p class="wish">{look.wish}</p>{/if}
         <h1>{view.phase === 'finished' ? 'Slutstation' : 'Ställningen'}</h1>
         <ol data-testid="scoreboard">
           {#each ranking(view.teams) as team (team.id)}
@@ -726,6 +744,13 @@
     margin-bottom: 0.3rem;
     color: var(--brass);
     font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .wish {
+    font-family: var(--display);
+    font-size: 2.1rem;
+    line-height: 1.15;
     text-align: center;
   }
 

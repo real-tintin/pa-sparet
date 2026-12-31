@@ -62,6 +62,12 @@ _Exportera_ and _Importera_ to back up a game or move it to another computer.
 Each team chooses a horn on their phone in the lobby or between rounds. The TV plays it when they pull
 the brake, so you can hear who it was. If nobody gets the answer right, a sad trombone plays.
 
+### Themes
+
+Choose a theme for the game in the editor, under _Tema_. It changes how the TV looks and sounds, never
+the rules. _Nyår_ is a starry winter night: rockets when a team gets the city or person right, one that
+fizzles out when nobody does, and a finale at the end. Start the game again after changing the theme.
+
 ### Music from Spotify
 
 Paste a link to a track. During the game, _Öppna i Spotify_ opens it in the Spotify app on the device

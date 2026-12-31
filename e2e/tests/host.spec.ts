@@ -6,6 +6,7 @@ test('a game made in the editor can be saved, exported, imported and played', as
   const { page } = host;
   await page.getByRole('button', { name: 'Nytt spel' }).click();
   await page.getByLabel('Spelets namn').fill('Hemgjort');
+  await page.getByLabel('Tema').selectOption('Nyår');
 
   await page.getByRole('button', { name: 'Resa', exact: true }).click();
   await page.getByLabel('Rätt svar').fill('Luleå');
@@ -53,6 +54,7 @@ test('a game made in the editor can be saved, exported, imported and played', as
 
   await host.startFromList('Hemgjort');
   const tv = await night.tv();
+  await expect(tv.locator('main')).toHaveAttribute('data-theme', 'new_year');
   const pin = (await tv.getByTestId('pin').textContent())!.trim();
   await night.phone(pin, 'Alfa');
   await host.next('intro');

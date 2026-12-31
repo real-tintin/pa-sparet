@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, message } from '../lib/api';
-  import { KIND } from '../lib/labels';
+  import { KIND, THEMES } from '../lib/labels';
   import type { Game, GameSummary, RoundKind } from '../lib/types';
   import AnswerFields from './AnswerFields.svelte';
   import AnswerTime from './AnswerTime.svelte';
@@ -76,6 +76,15 @@
       <label class="field">
         Spelets namn
         <input bind:value={game.title} maxlength="200" required />
+      </label>
+      <label class="field">
+        Tema
+        <select bind:value={game.theme}>
+          {#each Object.entries(THEMES) as [theme, label] (theme)}
+            <option value={theme}>{label}</option>
+          {/each}
+        </select>
+        <small>Hur det ser ut och låter på tv:n.</small>
       </label>
     </section>
 

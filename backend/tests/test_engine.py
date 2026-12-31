@@ -263,6 +263,16 @@ def test_game_saved_while_a_question_waited_to_be_opened_carries_on(live):
     assert (live.phase, live.item) == ("question", 1)
 
 
+def test_the_theme_reaches_the_tv_and_older_games_have_none(game):
+    data = game.model_dump()
+    del data["theme"]
+    assert Game.model_validate(data).theme == "standard"
+    live = start_game(Game.model_validate(data | {"theme": "new_year"}))
+    assert tv_view(live, set(), None)["theme"] == "new_year"
+    with pytest.raises(ValueError, match="theme"):
+        Game.model_validate(data | {"theme": "x"})
+
+
 def test_every_horn_has_a_sound():
     folder = Path(__file__).parents[2] / "frontend/src/tv/horns"
     assert {path.stem for path in folder.glob("*.wav")} == set(HORNS)

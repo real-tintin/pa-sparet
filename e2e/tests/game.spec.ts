@@ -79,9 +79,8 @@ test('only one team gets the brake when two pull at once', async ({ night }) => 
   await host.next('clue');
   await Promise.all(phones.map((phone) => expect(phone.handle).toBeVisible()));
 
-  await Promise.all(
-    phones.map((phone) => phone.handle.click({ noWaitAfter: true }).catch(() => {})),
-  );
+  // The slower phone may lose its button before the click lands, so don't wait for it for long.
+  await Promise.all(phones.map((phone) => phone.handle.click({ timeout: 3000 }).catch(() => {})));
 
   await host.phase('braked');
   const count = () => Promise.all(phones.map((phone) => phone.page.getByLabel('Ert svar').count()));
@@ -380,4 +379,40 @@ test('teams pick a horn, and the TV plays it when they brake', async ({ night })
   const [deep, toy, brake, trombone] = await played();
   expect(brake).toBe(toy);
   expect(new Set([deep, toy, trombone]).size).toBe(3);
+});
+
+test('the New Year theme ends journeys with rockets', async ({ night }) => {
+  const host = await night.host();
+  await host.start('Nyårsresan', [city('Kiruna'), city('Ystad')], { theme: 'new_year' });
+  const tv = await night.tv();
+  const phone = await night.phone(await pinOf(tv), 'Alfa');
+  const show = tv.locator('canvas');
+  const lit = () =>
+    show.evaluate((canvas: HTMLCanvasElement) =>
+      canvas
+        .getContext('2d')!
+        .getImageData(0, 0, canvas.width, canvas.height)
+        .data.some((value) => value > 0),
+    );
+
+  for (const [answer, expected] of [
+    ['Kiruna', 'trip'],
+    ['Malmö', 'fizzle'],
+  ]) {
+    await host.next('intro');
+    await host.next('clue');
+    await phone.brakeAndAnswer(answer);
+    await host.page.getByRole('button', { name: 'Avsluta resan nu' }).click();
+    await host.phase('judging');
+    await expect(show).not.toHaveAttribute('data-show'); // it would tell if somebody was right
+    await host.next('reveal');
+    await expect(show).toHaveAttribute('data-show', expected);
+    await expect.poll(lit).toBe(true);
+    await host.next('scores');
+    await expect(show).not.toHaveAttribute('data-show');
+  }
+
+  await host.next('finished');
+  await expect(show).toHaveAttribute('data-show', 'finale');
+  await expect(tv.getByText('Gott nytt år!')).toBeVisible();
 });

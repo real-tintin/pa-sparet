@@ -5,6 +5,7 @@ import toy from './horns/toy.wav';
 import trombone from './horns/trombone.wav';
 import whistle from './horns/whistle.wav';
 import type { Horn } from '../lib/types';
+import type { Bang } from './fireworks';
 
 const HORN_FILES: Record<Horn, string> = { deep, blasts, whistle, ahooga, toy, trombone };
 
@@ -56,8 +57,16 @@ export class Sound {
     return { gain, at };
   }
 
-  private hiss(peak: number, attack: number, length: number, from: number, to: number, q = 1) {
-    const { gain, at } = this.envelope(peak, attack, length);
+  private hiss(
+    peak: number,
+    attack: number,
+    length: number,
+    from: number,
+    to: number,
+    q = 1,
+    delay = 0,
+  ) {
+    const { gain, at } = this.envelope(peak, attack, length, delay);
     const source = this.context!.createBufferSource();
     source.buffer = this.noise;
     source.loop = true;
@@ -126,6 +135,27 @@ export class Sound {
       [5.4, 0.05],
     ]) {
       this.tone(784 * partial, peak, 0.005, 1.6 / partial + 0.3);
+    }
+  }
+
+  rocket(what: Bang) {
+    if (!this.ready) return;
+    switch (what) {
+      case 'launch':
+        return this.hiss(0.09, 0.15, 1, 500, 2600, 4);
+      case 'burst':
+        this.tone(115, 0.4, 0.004, 0.7, 0, 'sine', 38);
+        return this.hiss(0.3, 0.004, 0.9, 1100, 130, 0.6);
+      case 'crackle':
+        for (let i = 0; i < 16; i++) {
+          this.hiss(0.12, 0.002, 0.03, 4200, 3000, 1, 0.45 + Math.random() * 0.9);
+        }
+        return;
+      case 'fizzle':
+        // Sputters out while it falls.
+        for (let i = 0; i < 7; i++) {
+          this.hiss(0.16 - i * 0.02, 0.01, 0.1, 1500 - i * 170, 500, 2, i * (0.1 + i * 0.025));
+        }
     }
   }
 

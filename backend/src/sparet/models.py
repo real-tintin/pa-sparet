@@ -113,6 +113,7 @@ class Game(Content):
     schema_version: Literal[1] = 1
     id: Id
     title: Short = "Namnlöst spel"
+    theme: Literal["standard", "new_year"] = "standard"  # how the TV looks and sounds
     rounds: Annotated[list[Round], Field(max_length=40)] = []
 
 

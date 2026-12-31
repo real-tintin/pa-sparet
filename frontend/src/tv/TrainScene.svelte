@@ -1,11 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { LOOKS, type Look } from './themes';
 
   let {
     moving,
     dusk = 0,
+    look = LOOKS.standard,
     onchuff,
-  }: { moving: boolean; dusk?: number; onchuff?: (strong: boolean) => void } = $props();
+  }: {
+    moving: boolean;
+    dusk?: number;
+    look?: Look;
+    onchuff?: (strong: boolean) => void;
+  } = $props();
 
   const W = 1920;
   const RAIL = 900;
@@ -89,6 +96,14 @@
   const middleTrees = spruces(middle, 64, 110, 7);
   const nearTrees = spruces(near, 15, 175, 23);
   const cottages = [330, 1240, 1400].map((x) => ({ x, y: near(x) + 10 }));
+
+  const nextStar = random(41);
+  const stars = Array.from({ length: 130 }, () => ({
+    x: nextStar() * W,
+    y: nextStar() * 600,
+    r: 0.8 + nextStar() ** 3 * 2.4,
+    opacity: 0.35 + nextStar() * 0.6,
+  }));
 
   const coaches = [-60, 340];
   const bogies = [58, 118, 262, 322];
@@ -193,8 +208,8 @@
 {/snippet}
 
 <div class="scene" aria-hidden="true">
-  <div class="sky"></div>
-  <div class="sky evening" style:opacity={dusk}></div>
+  <div style:background={look.sky}></div>
+  <div class="late" style:background={look.lateSky} style:opacity={dusk}></div>
   <svg viewBox="0 0 {W} 1080" preserveAspectRatio="xMidYMax slice">
     <defs>
       <linearGradient id="boiler" x2="0" y2="1">
@@ -213,35 +228,42 @@
       </linearGradient>
     </defs>
 
-    <circle cx="1500" cy={330 + dusk * 260} r="74" fill="#fff0bd" opacity=".85" class="sun" />
+    {#if look.stars}
+      <g fill="#fff">
+        {#each stars as { x, y, r, opacity }, i (i)}<circle cx={x} cy={y} {r} {opacity} />{/each}
+      </g>
+    {/if}
+    <circle cx="1500" cy={330 + dusk * 260} r="74" fill={look.sun} opacity=".85" class="sun" />
 
     <g {@attach layer('far')}>
       {#each [0, W] as x (x)}
-        <path d={farLand} transform="translate({x} 0)" fill="#93a99a" />
+        <path d={farLand} transform="translate({x} 0)" fill={look.far} />
       {/each}
     </g>
     <g {@attach layer('middle')}>
       {#each [0, W] as x (x)}
         <g transform="translate({x} 0)">
-          <path d={middleTrees} fill="#4a6e5b" />
-          <path d={middleLand} fill="#577a5f" />
+          <path d={middleTrees} fill={look.middleTrees} />
+          <path d={middleLand} fill={look.middleLand} />
         </g>
       {/each}
     </g>
     <g {@attach layer('near')}>
       {#each [0, W] as x (x)}
         <g transform="translate({x} 0)">
-          <path d={nearTrees} fill="#1f4636" />
+          <path d={nearTrees} fill={look.nearTrees} />
           {#each cottages as { x: cx, y } (cx)}
             <g transform="translate({cx} {y})">
               <path d="M62-84v-34h14v40z" fill="#6b4a3a" />
               <path d="M0-52h104V0H0z" fill="#9c3022" />
               <path d="M-9-50 52-96l61 46z" fill="#3b2c26" />
-              <path d="M0-52h5V0H0zM99-52h5V0h-5zM16-40h22v20H16zM66-40h22v20H66z" fill="#f2e6c9" />
+              {#if look.snow}<path d="M-9-50 52-96l61 46H98L52-82 6-50z" fill="#f3f7fc" />{/if}
+              <path d="M0-52h5V0H0zM99-52h5V0h-5z" fill="#f2e6c9" />
+              <path d="M16-40h22v20H16zM66-40h22v20H66z" fill={look.windows} />
               <path d="M44-34h16V0H44z" fill="#33463c" />
             </g>
           {/each}
-          <path d={nearLand} fill="#6f8650" />
+          <path d={nearLand} fill={look.nearLand} />
         </g>
       {/each}
     </g>
@@ -255,8 +277,8 @@
     </g>
 
     <!-- Ballast, sleepers and rail -->
-    <path d="M0 1080V918h{W}v162z" fill="#4b3d2e" />
-    <path d="M0 946V906h{W}v40z" fill="#75634c" />
+    <path d="M0 1080V918h{W}v162z" fill={look.bank} />
+    <path d="M0 946V906h{W}v40z" fill={look.ballast} />
     <g {@attach layer('track')}>
       {#each { length: 42 }, i (i)}
         <rect x={i * 48} y="908" width="26" height="13" rx="2" fill="#38291d" />
@@ -342,20 +364,12 @@
     overflow: hidden;
   }
 
-  .sky {
-    background: linear-gradient(#87aeb3, #c9d2b8 45%, #f3dfae 65%);
-  }
-
-  .evening {
-    background: linear-gradient(#27394f, #8d5d5c 42%, #eaa45b 62%);
-  }
-
   .night {
     background: #101a2c;
     mix-blend-mode: multiply;
   }
 
-  .evening,
+  .late,
   .night {
     transition: opacity 3s;
   }

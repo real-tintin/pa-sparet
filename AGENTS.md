@@ -74,6 +74,11 @@ Use mise. It provides the pinned Python, Node, uv and pnpm, so don't install too
 
 The map game, where teams place a pin, is the most wanted one.
 
+## Adding a theme
+
+Add its name to `Game.theme` in `models.py`, to `Theme` in `lib/types.ts` and to `THEMES` in
+`lib/labels.ts`, and describe it in `tv/themes.ts`. Effects must not show before the reveal who was right.
+
 ## Versions to keep in step
 
 - Python, Node, uv and pnpm: `mise.toml`, `Dockerfile`, `e2e/Dockerfile` and `package.json`.

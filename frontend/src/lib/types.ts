@@ -4,6 +4,8 @@ export type Phase =
 
 export type Horn = 'deep' | 'blasts' | 'whistle' | 'ahooga' | 'toy' | 'trombone';
 
+export type Theme = 'standard' | 'new_year';
+
 export interface TeamView {
   id: string;
   name: string;
@@ -19,6 +21,7 @@ export interface PublicView {
   phase: Phase;
   step: string;
   game_title: string;
+  theme: Theme;
   teams: TeamView[];
   round: { number: number; total: number; kind: RoundKind; title: string } | null;
   clue: {
@@ -145,6 +148,7 @@ export interface Game {
   schema_version: 1;
   id: string;
   title: string;
+  theme: Theme;
   rounds: Round[];
 }
 

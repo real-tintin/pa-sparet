@@ -1,4 +1,4 @@
-import type { Horn, RoundKind, TeamView } from './types';
+import type { Horn, RoundKind, TeamView, Theme } from './types';
 
 export const KIND: Record<RoundKind, { name: string; headline: string }> = {
   city: { name: 'Resa', headline: 'Vart är vi på väg?' },
@@ -14,6 +14,11 @@ export const HORNS: Record<Horn, string> = {
   ahooga: 'Ahooga',
   toy: 'Leksakståget',
   trombone: 'Sorgsna trombonen',
+};
+
+export const THEMES: Record<Theme, string> = {
+  standard: 'Standard',
+  new_year: 'Nyår',
 };
 
 /** Ten colours that can be told apart across a room. Names help when colours don't. */
