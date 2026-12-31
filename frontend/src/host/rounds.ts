@@ -33,7 +33,7 @@ export function newRound(kind: RoundKind): Round {
   const base = { id: newId(), title: '' };
   if (kind === 'city' || kind === 'person') {
     const clues = POINTS[kind].map((points) => ({ points, text: '', image: null }));
-    return { ...base, kind, answer: '', accepted: [], clues, fact: '', image: null };
+    return { ...base, kind, answer: '', accepted: [], clues, seconds: 120, fact: '', image: null };
   }
   return { ...base, kind, questions: [newQuestion()] };
 }

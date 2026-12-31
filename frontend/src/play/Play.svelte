@@ -178,6 +178,11 @@
       {:else}
         {#if view.clue}
           <div class="paper card question">
+            {#if view.deadline}
+              <div class="clock">
+                {#key view.deadline}<Countdown deadline={view.deadline} now={live!.now} />{/key}
+              </div>
+            {/if}
             <p class="worth">{view.clue.points} poäng</p>
             {#if view.clue.image}<img src={view.clue.image} alt="Ledtråd" />{/if}
             {#if view.clue.text}<p>{view.clue.text}</p>{/if}
@@ -243,8 +248,6 @@
           </button>
         {:else if others}
           <p class="wait" role="status">{others.name} har bromsat. Tåget står still.</p>
-        {:else if view.phase === 'ready'}
-          <p class="wait" role="status">Gör er redo. Frågan öppnar strax.</p>
         {:else}
           <p class="wait" role="status">Svaren är inne. Invänta facit.</p>
         {/if}

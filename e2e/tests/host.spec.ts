@@ -9,6 +9,8 @@ test('a game made in the editor can be saved, exported, imported and played', as
 
   await page.getByRole('button', { name: 'Resa', exact: true }).click();
   await page.getByLabel('Rätt svar').fill('Luleå');
+  await expect(page.getByLabel('Tid per ledtråd, sekunder')).toHaveValue('120');
+  await page.getByLabel('Tid per ledtråd, sekunder').fill('45');
   await page.getByRole('button', { name: 'Spara' }).click();
   await expect(page.getByText('5 saker kvar innan')).toBeVisible();
   for (const [i, field] of (await page.getByLabel('Text', { exact: true }).all()).entries()) {
@@ -56,6 +58,7 @@ test('a game made in the editor can be saved, exported, imported and played', as
   await host.next('intro');
   await host.next('clue');
   await expect(tv.getByTestId('clue')).toHaveText('Hemgjord ledtråd 1');
+  await expect(tv.getByRole('timer')).toHaveText(/4\d/);
 });
 
 test('the sample game is ready to play, with sound on the TV', async ({ night }) => {
@@ -69,7 +72,6 @@ test('the sample game is ready to play, with sound on the TV', async ({ night })
     await host.page.getByRole('button', { name: 'Hoppa över omgången' }).click();
     await expect(host.page.getByText(`Omgång ${round + 2} av 5`)).toBeVisible();
   }
-  await host.next('ready');
   await host.next('question');
   await expect
     .poll(() => tv.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime))

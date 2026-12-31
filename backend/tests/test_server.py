@@ -182,11 +182,31 @@ def test_question_closes_by_itself(host, game, monkeypatch):
     join(host, screen.view["pin"], "A")
     screen.wait(lambda view: view["teams"])
     screen.next()
-    screen.next()
     started = time.time()
     screen.next()
     screen.wait(lambda view: view["phase"] == "judging")
     assert 0.9 < time.time() - started < 3
+
+
+def test_the_train_moves_on_by_itself(host, game, monkeypatch):
+    monkeypatch.setattr(hub_module, "DEADLINE_GRACE", 0.05)
+    game.rounds[3].seconds = 1
+    body = game.model_dump()
+    body["rounds"] = body["rounds"][3:]
+    body["rounds"][0]["clues"][1] |= {"image": None, "text": "B"}
+    game_id = host.post("/api/games").json()["id"]
+    host.put(f"/api/games/{game_id}", json=body | {"id": game_id})
+    host.post("/api/live", json={"game_id": game_id})
+    screen = Screen(host, "host")
+    join(host, screen.view["pin"], "A")
+    screen.wait(lambda view: view["teams"])
+    screen.next()
+    started = time.time()
+    screen.next()
+    screen.wait(lambda view: view["clue"]["number"] == 2)
+    assert 0.9 < time.time() - started < 3
+    screen.wait(lambda view: view["phase"] == "judging")
+    assert 1.9 < time.time() - started < 5
 
 
 def test_export_and_import_make_an_independent_copy(host, game):

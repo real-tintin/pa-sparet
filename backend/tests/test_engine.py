@@ -19,12 +19,12 @@ def to_clue(live, number=1):
 def test_journey_scores_by_the_clue_where_each_team_braked(live):
     a, b = ids(live)
     to_clue(live, 2)
-    live.brake(a)
-    live.answer(a, "Göteborg")
+    live.brake(a, 0)
+    live.answer(a, "Göteborg", now=0)
     assert live.phase == "clue"
     to_clue(live, 4)
-    live.brake(b)
-    live.answer(b, "Gothenburg")
+    live.brake(b, 0)
+    live.answer(b, "Gothenburg", now=0)
     assert live.scores() == {a: 0, b: 0}, "nothing is given away before the reveal"
     live.next(0)
     live.next(0)
@@ -36,39 +36,81 @@ def test_journey_scores_by_the_clue_where_each_team_braked(live):
 def test_first_brake_wins(live):
     a, b = ids(live)
     to_clue(live)
-    live.brake(b)
+    live.brake(b, 0)
     with pytest.raises(GameError, match="hann före"):
-        live.brake(a)
+        live.brake(a, 0)
     with pytest.raises(GameError, match="bromsa innan"):
-        live.answer(a, "Göteborg")
-    live.answer(b, "Malmö")
-    live.brake(a)
+        live.answer(a, "Göteborg", now=0)
+    live.answer(b, "Malmö", now=0)
+    live.brake(a, 0)
 
 
 def test_one_answer_per_journey(live):
     a, _ = ids(live)
     to_clue(live)
-    live.brake(a)
-    live.answer(a, "Malmö")
+    live.brake(a, 0)
+    live.answer(a, "Malmö", now=0)
     live.next(0)
     with pytest.raises(GameError, match="redan svarat"):
-        live.brake(a)
+        live.brake(a, 0)
 
 
 def test_train_stands_still_while_a_team_answers(live):
     to_clue(live)
-    live.brake(ids(live)[0])
+    live.brake(ids(live)[0], 0)
     with pytest.raises(GameError):
         live.next(0)
-    live.release_brake()
-    live.brake(ids(live)[0])  # a released brake doesn't cost the team its answer
+    live.release_brake(0)
+    live.brake(ids(live)[0], 0)  # a released brake doesn't cost the team its answer
+
+
+def test_each_clue_has_its_own_time(live):
+    live.next(0)
+    live.next(100)
+    assert live.deadline == 220, "120 seconds unless the host chose something else"
+    live.next(150)
+    assert (live.clue, live.deadline) == (1, 270)
+    live.end_journey_early()
+    assert live.deadline is None
+
+
+def test_the_last_clue_ends_the_journey(live):
+    to_clue(live, 5)
+    live.next(0)
+    assert (live.phase, live.deadline) == ("judging", None)
+
+
+def test_the_clock_stops_while_a_team_answers(live):
+    a, b = ids(live)
+    live.next(0)
+    live.next(0)
+    live.brake(a, 50)
+    assert live.deadline is None
+    live.answer(a, "Malmö", now=90)
+    assert live.deadline == 160, "70 seconds were left"
+    live.brake(b, 100)
+    live.release_brake(200)
+    assert live.deadline == 260
+    live.brake(b, 210)
+    live.remove_team(b, 300)
+    assert (live.deadline, live.time_left) == (350, None)
+
+
+def test_a_journey_without_time_limit(live):
+    a, _ = ids(live)
+    live.current_round.seconds = 0
+    to_clue(live)
+    assert live.deadline is None
+    live.brake(a, 5)
+    live.release_brake(9)
+    assert live.deadline is None
 
 
 def test_host_overrules_the_suggestion_before_and_after_reveal(live):
     a, _ = ids(live)
     to_clue(live)
-    live.brake(a)
-    live.answer(a, "Sveriges framsida")
+    live.brake(a, 0)
+    live.answer(a, "Sveriges framsida", now=0)
     live.end_journey_early()
     live.judge(a, True)
     live.next(0)
@@ -79,26 +121,25 @@ def test_host_overrules_the_suggestion_before_and_after_reveal(live):
 
 def test_quiz_closes_when_everyone_has_answered(live):
     a, b = ids(live)
-    live.phase, live.round = "ready", 1
+    live.phase, live.round = "intro", 1
     live.next(100)
     assert live.deadline == 120
-    live.answer(a, "Göta älv")
+    live.answer(a, "Göta älv", now=0)
     with pytest.raises(GameError, match="redan svarat"):
-        live.answer(a, "Klarälven")
-    live.answer(b, "Klarälven")
+        live.answer(a, "Klarälven", now=0)
+    live.answer(b, "Klarälven", now=0)
     assert (live.phase, live.deadline) == ("judging", None)
     with pytest.raises(GameError, match="stängd"):
-        live.answer(b, "Göta älv")
+        live.answer(b, "Göta älv", now=0)
     live.next(0)
     assert live.scores() == {a: 3, b: 0}
     live.next(0)
-    assert (live.phase, live.item) == ("ready", 1)
-    live.next(0)
+    assert (live.phase, live.item) == ("question", 1)
     assert live.deadline is None, "0 seconds means no timer"
 
 
 def test_music_starts_with_the_question_and_stops_when_it_closes(live):
-    live.phase, live.round = "ready", 2
+    live.phase, live.round = "intro", 2
     live.next(0)
     first = live.audio_run
     live.play_audio()
@@ -120,7 +161,7 @@ def test_whole_game_reaches_the_end(live):
 def test_skipping_a_round_leaves_no_trace(live):
     a, _ = ids(live)
     to_clue(live, 3)
-    live.brake(a)
+    live.brake(a, 0)
     live.skip_round()
     assert (live.phase, live.round, live.clue, live.braked) == ("intro", 1, 0, None)
 
@@ -149,14 +190,14 @@ def test_switching_phone_keeps_team_and_score(live):
 def test_removing_the_braking_team_starts_the_train(live):
     a, _ = ids(live)
     to_clue(live)
-    live.brake(a)
-    live.remove_team(a)
+    live.brake(a, 0)
+    live.remove_team(a, 0)
     assert live.phase == "clue"
 
 
 def test_state_survives_saving(live):
     to_clue(live, 2)
-    live.brake(ids(live)[0])
+    live.brake(ids(live)[0], 0)
     assert Live.model_validate_json(live.model_dump_json()) == live
 
 
@@ -208,6 +249,20 @@ def test_game_saved_before_horns_existed_still_loads(live):
     assert all(team.horn in HORNS for team in Live.model_validate(data).teams)
 
 
+def test_game_saved_before_clues_were_timed_still_loads(live):
+    to_clue(live)
+    data = live.model_dump()
+    del data["time_left"], data["game"]["rounds"][0]["seconds"]
+    assert Live.model_validate(data).current_round.seconds == 120
+
+
+def test_game_saved_while_a_question_waited_to_be_opened_carries_on(live):
+    data = live.model_dump() | {"phase": "ready", "round": 1, "item": 1}
+    live = Live.model_validate(data)
+    live.next(0)
+    assert (live.phase, live.item) == ("question", 1)
+
+
 def test_every_horn_has_a_sound():
     folder = Path(__file__).parents[2] / "frontend/src/tv/horns"
     assert {path.stem for path in folder.glob("*.wav")} == set(HORNS)
@@ -230,20 +285,20 @@ def test_questions_about_one_song_are_played_together():
     b = live.join("Rälsbuss", "b").id
     live.next(0)
     live.next(0)
+    assert live.phase == "question"
     view = team_view(live, set(), a)
     assert [part["text"] for part in view["question"]["parts"]] == ["Titel?", "Artist?", "Land?"]
     assert (view["question"]["number"], view["question"]["total"]) == (1, 2)
-    live.next(0)
     assert tv_view(live, set(), None)["audio"]["start"] == 7
 
     with pytest.raises(GameError):
-        live.answer(a, "A")
-    live.answer(a, "A", "fel", "")
+        live.answer(a, "A", now=0)
+    live.answer(a, "A", "fel", "", now=0)
     assert team_view(live, set(), a)["your_answers"] == ["A", "fel", ""]
     with pytest.raises(GameError, match="redan"):
-        live.answer(a, "", "", "C")
+        live.answer(a, "", "", "C", now=0)
     assert live.phase == "question"
-    live.answer(b, "A", "B", "C")
+    live.answer(b, "A", "B", "C", now=0)
     assert live.phase == "judging"
 
     live.judge(a, True, 1)
@@ -253,7 +308,7 @@ def test_questions_about_one_song_are_played_together():
     live.next(0)
     assert live.scores() == {a: 4, b: 6}
     live.next(0)
-    assert (live.phase, live.item) == ("ready", 3)
+    assert (live.phase, live.item) == ("question", 3)
     assert host_view(live, set(), None, 0)["secret"]["cue"] == "Annan"
 
 
@@ -262,8 +317,7 @@ def test_a_game_saved_between_questions_about_one_song_counts_each_once():
     a = live.join("Ånglok", "a").id
     live.next(0)
     live.next(0)
-    live.next(0)
-    live.answer(a, "A", "", "")
+    live.answer(a, "A", "", "", now=0)
     live.next(0)
     live.item, live.phase = 1, "judging"  # as an earlier version could leave it
     live.next(0)

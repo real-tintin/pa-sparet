@@ -81,14 +81,14 @@ class Hub:
             self._timer.cancel()
             self._timer = None
         if self.live and self.live.deadline is not None:
-            self._timer = asyncio.create_task(self._close_at_deadline(self.live.step))
+            self._timer = asyncio.create_task(self._go_on_at_deadline(self.live.step))
 
-    async def _close_at_deadline(self, step: str) -> None:
+    async def _go_on_at_deadline(self, step: str) -> None:
         live = self.live
         await asyncio.sleep(max(0, live.deadline + DEADLINE_GRACE - time.time()))
         if self.live is live and live.step == step:
             self._timer = None  # this task must not cancel itself
-            live.close_question()
+            live.next(time.time())
             self.changed()
 
     def start(self) -> None:
@@ -183,14 +183,15 @@ class Hub:
     def _team_action(self, live: Live, team_id: str, action: str, message: dict) -> None:
         match action:
             case "brake":
-                live.brake(team_id)
+                live.brake(team_id, time.time())
             case "horn":
                 live.choose_horn(team_id, str(message["horn"]))
             case "answer":
                 # An answer typed for one question must not land on the next.
                 if message["step"] != live.step:
                     raise GameError("Frågan är stängd.")
-                live.answer(team_id, *[str(text) for text in message["texts"]])
+                texts = [str(text) for text in message["texts"]]
+                live.answer(team_id, *texts, now=time.time())
             case _:
                 raise ValueError(action)
 
@@ -206,7 +207,7 @@ class Hub:
                 else:
                     live.end_journey_early()
             case "release_brake":
-                live.release_brake()
+                live.release_brake(time.time())
             case "judge":
                 live.judge(
                     str(message["team_id"]), message["correct"] is True, int(message["part"])
@@ -215,7 +216,7 @@ class Hub:
                 reason = str(message.get("reason", ""))
                 live.adjust(str(message["team_id"]), int(message["points"]), reason)
             case "remove_team":
-                live.remove_team(str(message["team_id"]))
+                live.remove_team(str(message["team_id"]), time.time())
             case "release_phone":
                 live.release_phone(str(message["team_id"]))
             case "play_audio":

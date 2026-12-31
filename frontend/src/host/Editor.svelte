@@ -4,6 +4,7 @@
   import { KIND } from '../lib/labels';
   import type { Game, GameSummary, RoundKind } from '../lib/types';
   import AnswerFields from './AnswerFields.svelte';
+  import AnswerTime from './AnswerTime.svelte';
   import FilePicker from './FilePicker.svelte';
   import MusicFields from './MusicFields.svelte';
   import QuestionEditor from './QuestionEditor.svelte';
@@ -126,6 +127,7 @@
 
           {#if isJourney(round)}
             <AnswerFields bind:answer={round.answer} bind:accepted={round.accepted} />
+            <AnswerTime bind:seconds={round.seconds} label="Tid per ledtråd" />
             {#each round.clues as clue, i (i)}
               <fieldset>
                 <legend>Ledtråd {i + 1}</legend>

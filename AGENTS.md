@@ -35,7 +35,9 @@ Use mise. It provides the pinned Python, Node, uv and pnpm, so don't install too
   then sent as a complete view to every screen. There are no partial updates.
 - Screens connect to `/ws`, say who they are in the first message and then send actions:
   `{id, action, ...}`. Each gets a reply with `error` set or null.
-- A round goes `intro`, `clue`/`braked` or `ready`/`question`, then `judging`, `reveal`, `scores`.
+- A round goes `intro`, `clue`/`braked` or `question`, then `judging`, `reveal`, `scores`.
+- Clues and questions have a `deadline`. When it passes, `Hub` calls `next` as if the host had. A brake
+  stops the clue's clock and keeps what was left in `time_left`.
 - Music questions with `same_song` belong to the question before them. `QuizRound.groups` puts them
   together, and each group is one step: asked, answered, judged and revealed at once.
 

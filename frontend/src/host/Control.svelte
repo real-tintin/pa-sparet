@@ -31,8 +31,6 @@
         return next ? `Nästa ledtråd (${next.points} p)` : 'Avsluta resan';
       case 'braked':
         return `${braker?.name} svarar …`;
-      case 'ready':
-        return 'Öppna för svar';
       case 'question':
         return 'Stäng frågan';
       case 'judging':
@@ -168,6 +166,10 @@
       <p class="pin">PIN-kod <strong>{view.pin}</strong></p>
     {/if}
 
+    {#if view.deadline}
+      {#key view.deadline}<Countdown deadline={view.deadline} now={live.now} />{/key}
+    {/if}
+
     {#if secret && view.phase !== 'scores'}
       {#if secret.clues}
         {@render answerTo(secret.parts[0])}
@@ -183,8 +185,6 @@
             </li>
           {/each}
         </ol>
-      {:else if view.phase === 'question' && view.deadline}
-        {#key view.deadline}<Countdown deadline={view.deadline} now={live.now} />{/key}
       {/if}
 
       {#if secret.spotify || secret.audio || secret.cue}

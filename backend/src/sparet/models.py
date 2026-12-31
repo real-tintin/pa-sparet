@@ -39,6 +39,7 @@ Id = Annotated[str, Field(default_factory=new_id, pattern=r"^[A-Za-z0-9_-]{1,40}
 ImageName = Annotated[str, Field(pattern=r"^[0-9a-f]{32}\.(jpg|png|webp|gif)$")]
 AudioName = Annotated[str, Field(pattern=r"^[0-9a-f]{32}\.(mp3|m4a|ogg|wav)$")]
 Points = Annotated[int, Field(ge=0, le=100)]
+Seconds = Annotated[int, Field(ge=0, le=600)]  # 0 means no time limit
 Short = Annotated[str, Field(max_length=200)]
 Long = Annotated[str, Field(max_length=1000)]
 MAX_PARTS = 5  # questions about one song, so they fit on the TV and a phone
@@ -64,6 +65,7 @@ class JourneyRound(Content):
     answer: Short = ""
     accepted: Accepted = []
     clues: Annotated[list[Clue], Field(min_length=1, max_length=5)]
+    seconds: Seconds = 120  # for each clue, then the train moves on by itself
     fact: Long = ""
     image: ImageName | None = None
 
@@ -74,7 +76,7 @@ class Question(Content):
     answer: Short = ""
     accepted: Accepted = []
     points: Points = 2
-    seconds: Annotated[int, Field(ge=0, le=600)] = 30
+    seconds: Seconds = 30
     image: ImageName | None = None
     fact: Long = ""
     # Music: either an uploaded clip or something the host starts on their own.

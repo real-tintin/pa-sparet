@@ -6,9 +6,9 @@ of I/O. The server runs them one at a time on the event loop, which is what make
 """
 
 import secrets
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .matching import suggest
 from .models import Game, JourneyRound, Question, QuizRound, game_problems, new_id
@@ -22,7 +22,6 @@ Phase = Literal[
     "intro",  # round title on the TV
     "clue",  # journey: the train rolls, anyone may brake
     "braked",  # journey: one team is typing its answer
-    "ready",  # quiz: the question is shown but not open yet
     "question",  # quiz: all teams answer
     "judging",  # the host checks the answers
     "reveal",  # right answer and points on the TV
@@ -75,12 +74,19 @@ class Live(BaseModel):
     clue: int = 0  # clue in a journey round
     braked: str | None = None
     deadline: float | None = None  # epoch seconds
+    time_left: float | None = None  # what remained on the clue's clock when a team braked
     results: dict[str, dict[str, Attempt]] = {}
     revealed: list[str] = []
     adjustments: list[Adjustment] = []
     audio_run: int | None = None  # changes every time the clip is (re)started
     audio_count: int = 0
     base_url: str | None = None
+
+    @field_validator("phase", mode="before")
+    @classmethod
+    def _without_ready(cls, phase: Any) -> Any:
+        """Earlier versions showed a question before opening it. Going on opens it."""
+        return "intro" if phase == "ready" else phase
 
     # --- reading -------------------------------------------------------------------
 
@@ -170,15 +176,15 @@ class Live(BaseModel):
     def release_phone(self, team_id: str) -> None:
         self.team(team_id).token_hash = None
 
-    def remove_team(self, team_id: str) -> None:
+    def remove_team(self, team_id: str, now: float) -> None:
         self.teams.remove(self.team(team_id))
         for attempts in self.results.values():
             attempts.pop(team_id, None)
         self.adjustments = [a for a in self.adjustments if a.team_id != team_id]
         if self.braked == team_id:
-            self.release_brake()
+            self.release_brake(now)
 
-    def brake(self, team_id: str) -> None:
+    def brake(self, team_id: str, now: float) -> None:
         self.team(team_id)
         if self.phase == "braked":
             raise GameError("Ett annat lag hann före.")
@@ -188,8 +194,11 @@ class Live(BaseModel):
             raise GameError("Ni har redan svarat på den här resan.")
         self.phase = "braked"
         self.braked = team_id
+        if self.deadline is not None:
+            self.time_left = max(0, self.deadline - now)
+            self.deadline = None
 
-    def answer(self, team_id: str, *texts: str) -> None:
+    def answer(self, team_id: str, *texts: str, now: float) -> None:
         """One text for each question asked now. All but one may be blank."""
         self.team(team_id)
         texts = [" ".join(text.split()) for text in texts]
@@ -217,34 +226,36 @@ class Live(BaseModel):
                     suggestion=suggest(text, [source.answer, *source.accepted]),
                 )
         if self.phase == "braked":
-            self.release_brake()
+            self.release_brake(now)
         elif all(self.answered(team.id) for team in self.teams):
             self.close_question()
 
     # --- host ----------------------------------------------------------------------
 
     def next(self, now: float) -> None:
-        """Move one step forward. What that means depends on the phase."""
+        """Move one step forward. What that means depends on the phase.
+
+        The host does it, or the clock when the time for a clue or question is up.
+        """
         match self.phase:
             case "lobby":
                 if not self.teams:
                     raise GameError("Minst ett lag måste gå med först.")
                 self.phase = "intro"
             case "intro":
-                self.phase = "clue" if isinstance(self.current_round, JourneyRound) else "ready"
+                if isinstance(self.current_round, JourneyRound):
+                    self.phase = "clue"
+                    self._start_clock(self.current_round.seconds, now)
+                else:
+                    self._open_question(now)
             case "clue":
                 if self.clue + 1 < len(self.current_round.clues):
                     self.clue += 1
+                    self._start_clock(self.current_round.seconds, now)
                 else:
-                    self.phase = "judging"
+                    self.end_journey_early()
             case "braked":
                 raise GameError("Vänta på lagets svar eller släpp bromsen.")
-            case "ready":
-                question = self.current_question
-                self.phase = "question"
-                self.deadline = now + question.seconds if question.seconds else None
-                if question.audio and self.audio_run is None:
-                    self.play_audio()
             case "question":
                 self.close_question()
             case "judging":
@@ -259,13 +270,23 @@ class Live(BaseModel):
                 round_ = self.current_round
                 if isinstance(round_, QuizRound) and self.items[-1] + 1 < len(round_.questions):
                     self.item = self.items[-1] + 1
-                    self.phase = "ready"
+                    self._open_question(now)
                 else:
                     self.phase = "scores"
             case "scores":
                 self._leave_round()
             case "finished":
                 raise GameError("Spelet är slut.")
+
+    def _start_clock(self, seconds: int, now: float) -> None:
+        self.deadline = now + seconds if seconds else None
+
+    def _open_question(self, now: float) -> None:
+        question = self.current_question
+        self.phase = "question"
+        self._start_clock(question.seconds, now)
+        if question.audio:
+            self.play_audio()
 
     def skip_round(self) -> None:
         if self.phase in ("lobby", "finished"):
@@ -274,7 +295,7 @@ class Live(BaseModel):
 
     def _leave_round(self) -> None:
         self.item = self.clue = 0
-        self.braked = self.deadline = None
+        self.braked = self.deadline = self.time_left = None
         self.stop_audio()
         if self.round + 1 < len(self.game.rounds):
             self.round += 1
@@ -291,12 +312,16 @@ class Live(BaseModel):
         if self.phase != "clue":
             raise GameError("Resan kan inte avslutas just nu.")
         self.phase = "judging"
+        self.deadline = None
 
-    def release_brake(self) -> None:
+    def release_brake(self, now: float) -> None:
         if self.phase != "braked":
             raise GameError("Ingen har bromsat.")
         self.phase = "clue"
         self.braked = None
+        if self.time_left is not None:
+            self.deadline = now + self.time_left
+            self.time_left = None
 
     def judge(self, team_id: str, correct: bool, part: int = 0) -> None:
         if self.phase not in ("judging", "reveal"):
@@ -313,9 +338,7 @@ class Live(BaseModel):
 
     def play_audio(self) -> None:
         question = self.current_question
-        if self.phase not in ("ready", "question", "judging", "reveal") or not (
-            question and question.audio
-        ):
+        if self.phase not in ("question", "judging", "reveal") or not (question and question.audio):
             raise GameError("Det finns inget ljud att spela.")
         self.audio_count += 1
         self.audio_run = self.audio_count

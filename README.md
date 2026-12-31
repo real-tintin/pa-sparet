@@ -48,6 +48,12 @@ Everything is saved as you play. If the laptop restarts mid-game, start it again
 | **Musik**    | Like _Frågor_, with a Spotify link, your own sound file or a note to yourself. |
 | **Vem där?** | Find the person. Up to five clues with text, a picture or both.                |
 
+In _Resa_ and _Vem där?_ each clue lasts 120 seconds, and then the train moves on by itself. The clock
+stops while a team that has braked is answering. Change the time for a round in the editor under _Tid
+per ledtråd_, or set it to 0 for no limit. The host can always move on earlier.
+
+The clock for a question in _Frågor_ and _Musik_ starts as soon as the question is shown.
+
 The app suggests which answers are right and forgives small typos. The host decides.
 
 _Provresan_ is a sample game with every kind of round. Make your own under _Mina spel_, and use

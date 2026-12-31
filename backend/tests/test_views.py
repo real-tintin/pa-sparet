@@ -12,10 +12,10 @@ def test_secrets_stay_with_the_host_until_the_reveal(live):
         if live.phase == "finished":
             break
         if live.phase == "clue" and live.clue == 1 and not live.answered(a):
-            live.brake(a)
-            live.answer(a, guess)
+            live.brake(a, 0)
+            live.answer(a, guess, now=0)
         if live.phase == "question" and not live.answered(a):
-            live.answer(a, *[guess for _ in live.items])
+            live.answer(a, *[guess for _ in live.items], now=0)
         tv = json.dumps(tv_view(live, set(), None), ensure_ascii=False)
         rival = json.dumps(team_view(live, set(), b), ensure_ascii=False)
         for seen in (tv, rival):
@@ -34,7 +34,7 @@ def test_secrets_stay_with_the_host_until_the_reveal(live):
 
 
 def test_audio_is_not_sent_to_phones(live):
-    live.phase, live.round = "ready", 2
+    live.phase, live.round = "intro", 2
     live.next(0)
     assert tv_view(live, set(), None)["audio"]["src"].endswith(".wav")
     assert ".wav" not in json.dumps(team_view(live, set(), live.teams[0].id))

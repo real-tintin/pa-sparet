@@ -1,15 +1,6 @@
 export type RoundKind = 'city' | 'person' | 'questions' | 'music';
 export type Phase =
-  | 'lobby'
-  | 'intro'
-  | 'clue'
-  | 'braked'
-  | 'ready'
-  | 'question'
-  | 'judging'
-  | 'reveal'
-  | 'scores'
-  | 'finished';
+  'lobby' | 'intro' | 'clue' | 'braked' | 'question' | 'judging' | 'reveal' | 'scores' | 'finished';
 
 export type Horn = 'deep' | 'blasts' | 'whistle' | 'ahooga' | 'toy' | 'trombone';
 
@@ -34,6 +25,7 @@ export interface PublicView {
     number: number;
     total: number;
     points: number;
+    seconds: number;
     text: string;
     image: string | null;
   } | null;
@@ -45,6 +37,7 @@ export interface PublicView {
     parts: { points: number; text: string; image: string | null }[];
   } | null;
   braked: string | null;
+  /** When the clue or question closes. Null without a time limit and while a team has braked. */
   deadline: number | null;
   /** One for each question asked now, and always one in a journey. */
   reveal: Reveal[] | null;
@@ -116,6 +109,8 @@ export interface JourneyRound {
   answer: string;
   accepted: string[];
   clues: Clue[];
+  /** For each clue. */
+  seconds: number;
   fact: string;
   image: string | null;
 }

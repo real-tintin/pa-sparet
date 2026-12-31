@@ -71,10 +71,11 @@ def public_view(live: Live, connected: set[str]) -> View:
                 "number": live.clue + 1,
                 "total": len(round_.clues),
                 "points": clue.points,
+                "seconds": round_.seconds,
                 "text": clue.text,
                 "image": _media(clue.image),
             }
-    elif live.phase in ("ready", "question", "judging", "reveal"):
+    elif live.phase in ("question", "judging", "reveal"):
         groups = round_.groups()
         view["question"] = {
             "number": groups.index(live.items) + 1,

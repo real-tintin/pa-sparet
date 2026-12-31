@@ -94,6 +94,27 @@ test('only one team gets the brake when two pull at once', async ({ night }) => 
   await loser.brakeAndAnswer('Milano'); // the train rolls on for the other team
 });
 
+test('a clue has a time limit, and the clock stops for the brake', async ({ night }) => {
+  const host = await night.host();
+  await host.start('Tidtabell', [city('Lima', { seconds: 4 })]);
+  const tv = await night.tv();
+  const phone = await night.phone(await pinOf(tv), 'Alfa');
+  await host.next('intro');
+  await host.next('clue');
+  for (const page of [tv, phone.page, host.page]) {
+    await expect(page.getByRole('timer')).toBeVisible();
+  }
+  await expect(tv.getByTestId('points')).toContainText('8', { timeout: 10_000 });
+
+  await phone.handle.click();
+  await expect(tv.getByText('Alfa svarar för 8 poäng')).toBeVisible();
+  await expect(tv.getByRole('timer')).toHaveCount(0);
+  await tv.waitForTimeout(6500); // longer than the clue would have lasted
+  await phone.answer('Lima');
+  await expect(tv.getByText('Låst på 8')).toBeVisible();
+  await expect(tv.getByTestId('points')).toContainText('6', { timeout: 10_000 });
+});
+
 test('answers stay secret until the reveal', async ({ night, browser }) => {
   const host = await night.host();
   await host.start('Hemligheter', [city('Reykjavik', { fact: 'Vulkanfakta' })]);
@@ -190,9 +211,7 @@ test('questions, music and Vem där from start to finish @webkit', async ({ nigh
   const b = await night.phone(pin, 'Beta');
 
   await host.next('intro');
-  await host.next('ready');
-  await expect(a.page.getByText('Frågan öppnar strax')).toBeVisible();
-  await host.next('question', 'Öppna för svar');
+  await host.next('question', 'Visa frågan');
   await a.answer('Donau');
   await b.answer('Rhen');
   await host.phase('judging'); // closes by itself when everybody has answered
@@ -201,8 +220,7 @@ test('questions, music and Vem där from start to finish @webkit', async ({ nigh
   await expect(tv.getByText('✗ 0')).toBeVisible();
 
   // What has been typed counts when the time runs out, even if nobody presses the button.
-  await host.next('ready', 'Nästa fråga');
-  await host.next('question');
+  await host.next('question', 'Nästa fråga');
   await a.page.getByLabel('Ert svar').fill('Ja');
   await host.phase('judging');
   await host.next('reveal');
@@ -216,7 +234,6 @@ test('questions, music and Vem där from start to finish @webkit', async ({ nigh
     `spotify:track:${track}`,
   );
   await expect(host.page.getByText('Börja vid 0:45')).toBeVisible();
-  await host.next('ready');
   await host.next('question');
   await b.answer('Abba');
   await a.answer('Roxette');
@@ -266,12 +283,11 @@ test('questions about one song are asked, answered and revealed together @webkit
   const b = await night.phone(pin, 'Beta');
 
   await host.next('intro');
-  await host.next('ready');
+  await host.next('question');
   for (const text of ['Vad heter låten?', 'Vem sjunger?', 'Vilket land?']) {
     await expect(tv.getByTestId('question')).toContainText(text);
     await expect(a.page.getByText(text)).toBeVisible();
   }
-  await host.next('question');
 
   // Enter moves to the next field instead of locking half the answers.
   await a.page.getByLabel('Vad heter låten?').fill('Visan');
@@ -319,7 +335,6 @@ test('ten phones play together', async ({ night }) => {
   await expect(tv.getByText('✓ +10')).toHaveCount(10);
   await host.next('scores');
   await host.next('intro');
-  await host.next('ready');
   await host.next('question');
   await Promise.all(phones.map((phone) => phone.answer('4')));
   await host.phase('judging');

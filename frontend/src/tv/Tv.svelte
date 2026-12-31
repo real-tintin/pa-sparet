@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import Countdown from '../lib/Countdown.svelte';
-  import { KIND, ranking, roundTitle } from '../lib/labels';
+  import { KIND, ranking, roundTitle, TEAM_COLORS } from '../lib/labels';
   import { LiveConnection } from '../lib/live.svelte';
   import TeamTag from '../lib/TeamTag.svelte';
   import type { Horn, TvView } from '../lib/types';
@@ -43,7 +43,9 @@
     untrack(() => {
       if (phase === 'intro') sound.whistle();
       else if (phase === 'braked' && braker) sound.horn(braker.horn);
-      else if (phase === 'clue' || phase === 'ready' || phase === 'judging') sound.bell();
+      else if (phase === 'question') {
+        if (!view?.audio) sound.bell(); // the clip starts now
+      } else if (phase === 'clue' || phase === 'judging') sound.bell();
       else if (
         phase === 'reveal' &&
         !view?.reveal?.some((part) => part.results.some((result) => result.correct))
@@ -99,7 +101,7 @@
 <audio bind:this={clip!} {muted}></audio>
 
 <main data-phase={phase ?? 'idle'} class:crowded>
-  <TrainScene {moving} {dusk} onchuff={(strong) => phase !== 'ready' && sound.chuff(strong)} />
+  <TrainScene {moving} {dusk} onchuff={(strong) => phase !== 'question' && sound.chuff(strong)} />
 
   {#if view?.round && view.phase !== 'scores'}
     <header class="sign">
@@ -158,6 +160,14 @@
               <p class:long={view.clue.text.length > 180} data-testid="clue">{view.clue.text}</p>
             {/if}
           </div>
+          {#if view.clue.seconds}
+            <!-- Kept while the clock is stopped, so the clue doesn't jump. -->
+            <div class="clock">
+              {#if view.deadline}
+                {#key view.deadline}<Countdown deadline={view.deadline} now={live.now} />{/key}
+              {/if}
+            </div>
+          {/if}
         </div>
       {/key}
       {#if braker}
@@ -265,12 +275,17 @@
         </ul>
       </div>
     {:else if view.phase === 'scores' || view.phase === 'finished'}
-      <div class="board rise">
+      <div class="board rise" style:--teams={view.teams.length}>
         <h1>{view.phase === 'finished' ? 'Slutstation' : 'Ställningen'}</h1>
         <ol data-testid="scoreboard">
           {#each ranking(view.teams) as team (team.id)}
-            <li class:first={team.place === 1 && team.score > 0}>
-              <span>{team.place}</span><span>{team.name}</span><strong>{team.score}</strong>
+            <li
+              class:first={team.place === 1 && team.score > 0}
+              style:--team={TEAM_COLORS[team.color]}
+            >
+              <span class="place">{team.place}</span>
+              <span class="team">{team.name}</span>
+              <strong>{team.score}</strong>
             </li>
           {/each}
         </ol>
@@ -327,6 +342,7 @@
 
   main:is([data-phase='scores'], [data-phase='finished']) .stage {
     inset: 1.4rem 2rem;
+    align-items: start;
   }
 
   main[data-phase='reveal'] .stage {
@@ -691,11 +707,13 @@
     color: var(--ok);
   }
 
-  /* Departure board */
+  /* Departure board. The rows are as tall as the number of teams allows: up to six stay above the
+     train, and ten still fit on the screen. */
   .board {
-    width: 40rem;
+    --row: clamp(2.45rem, calc(16rem / var(--teams)), 4.6rem);
+    width: 46rem;
     max-height: 100%;
-    padding: 0.8rem 1.6rem 1.2rem;
+    padding: 0.5rem 1.2rem 0.9rem;
     border: 0.3rem solid #6d4c22;
     border-radius: 0.5rem;
     outline: 0.12rem solid var(--brass);
@@ -705,8 +723,9 @@
   }
 
   .board h1 {
-    margin-bottom: 0.4rem;
-    font-size: 2rem;
+    margin-bottom: 0.3rem;
+    color: var(--brass);
+    font-size: 1.2rem;
     text-align: center;
   }
 
@@ -714,25 +733,42 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 1.22rem;
+    font-size: calc(var(--row) * 0.56);
   }
 
   .board li {
     display: grid;
-    grid-template-columns: 2.2rem 1fr auto;
-    padding: 0.2rem 0.8rem;
+    grid-template-columns: 1.4em minmax(0, 1fr) auto;
+    align-items: center;
+    height: var(--row);
+    padding: 0 0.5em 0 0.4em;
     border-top: 1px solid #4a3a26;
-    line-height: 1.35;
+    border-left: 0.3em solid var(--team);
+    line-height: 1;
+  }
+
+  .board .place {
+    font-size: 0.65em;
+    opacity: 0.75;
+  }
+
+  .board .team {
+    overflow: hidden;
+    padding-block: 0.15em; /* room for g and å inside the clipped box */
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .board li strong {
-    font-size: 1.15em;
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: 1.35em;
   }
 
   .board .first {
     background: var(--brass);
     color: var(--ink);
-    font-weight: 700;
   }
 
   footer {
